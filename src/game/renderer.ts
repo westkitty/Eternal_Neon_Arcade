@@ -10,11 +10,24 @@ import {
   TILE_W,
 } from './sprites';
 import { PlacedFacility } from './types';
+import { QuarterTurn, worldToView, viewToWorld, viewRect, turnHeading } from './isometricView';
 
 export interface CameraState {
   x: number;
   y: number;
   zoom: number;
+  heading?: QuarterTurn;
+}
+
+// Keep the same world point beneath the viewport center while snapping the view.
+export function rotateCameraView(camera: CameraState, width: number, height: number, delta: number): CameraState {
+  const oldHeading = camera.heading ?? 0;
+  const heading = turnHeading(oldHeading, delta);
+  const v = isoToGrid(-camera.x / camera.zoom, (height * 0.32 - camera.y) / camera.zoom);
+  const w = viewToWorld(v.x, v.y, oldHeading, GRID_SIZE);
+  const next = worldToView(w.x, w.y, heading, GRID_SIZE);
+  const iso = gridToIso(next.x, next.y);
+  return { ...camera, heading, x: -iso.x * camera.zoom, y: height * 0.32 - iso.y * camera.zoom };
 }
 
 export interface HoverBuildPreview {
@@ -101,6 +114,16 @@ export function renderArcadeScene(
   animTime: number
 ): void {
   const { state } = engine;
+  const heading = camera.heading ?? 0;
+  const project = (x: number, y: number) => {
+    const p = worldToView(x, y, heading, GRID_SIZE);
+    return gridToIso(p.x, p.y);
+  };
+  const footprint = (x: number, y: number, w: number, h: number) => viewRect(x, y, w, h, heading, GRID_SIZE);
+  const tileTop = (x: number, y: number) => {
+    const p = footprint(x, y, 1, 1);
+    return gridToIso(p.x, p.y);
+  };
   const lighting = getDayNightLighting(state.timeOfDay);
 
   // Sky / backdrop gradient
@@ -205,7 +228,7 @@ export function renderArcadeScene(
   // 2. Draw 24x24 Isometric Floor Tiles (Checkered Arcade Carpet + Entrance Mat)
   for (let gy = 0; gy < GRID_SIZE; gy++) {
     for (let gx = 0; gx < GRID_SIZE; gx++) {
-      const p = gridToIso(gx, gy);
+      const p = tileTop(gx, gy);
       const isEntranceZone = gx >= 10 && gx <= 13 && gy >= 21;
       const isWalkwayStrip = (gx === 11 || gx === 12) && gy >= 16;
       const isBorder = gx === 0 || gy === 0 || gx === GRID_SIZE - 1 || gy === GRID_SIZE - 1;
@@ -249,7 +272,7 @@ export function renderArcadeScene(
   }
 
   // Glowing Entrance Welcome Mat Sign at bottom edge
-  const entIso = gridToIso(ENTRANCE_TILE.x + 1, ENTRANCE_TILE.y + 1);
+  const entIso = project(ENTRANCE_TILE.x + 1, ENTRANCE_TILE.y + 0.8);
   ctx.fillStyle = `rgba(251, 191, 36, ${(0.5 + lighting.nightFactor * 0.45).toFixed(2)})`;
   ctx.font = 'bold 10px ui-monospace, monospace';
   ctx.textAlign = 'center';
@@ -257,7 +280,7 @@ export function renderArcadeScene(
 
   // 3. Hover tile highlight (non-build mode)
   if (hoverTile && !buildPreview && hoverTile.x >= 0 && hoverTile.x < GRID_SIZE && hoverTile.y >= 0 && hoverTile.y < GRID_SIZE) {
-    const hp = gridToIso(hoverTile.x, hoverTile.y);
+    const hp = tileTop(hoverTile.x, hoverTile.y);
     ctx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -274,7 +297,7 @@ export function renderArcadeScene(
     const fp = getFacilityFootprint(buildPreview.defId, buildPreview.rotation);
     for (let dx = 0; dx < fp.w; dx++) {
       for (let dy = 0; dy < fp.h; dy++) {
-        const tp = gridToIso(buildPreview.gx + dx, buildPreview.gy + dy);
+        const tp = tileTop(buildPreview.gx + dx, buildPreview.gy + dy);
         ctx.fillStyle = buildPreview.canPlace
           ? 'rgba(16, 185, 129, 0.34)'
           : 'rgba(244, 63, 94, 0.38)';
@@ -293,7 +316,7 @@ export function renderArcadeScene(
 
     // Highlight potential combo partners with glowing gold lines!
     if (buildPreview.comboIds.length > 0 && buildPreview.canPlace) {
-      const originIso = gridToIso(buildPreview.gx + fp.w / 2, buildPreview.gy + fp.h / 2);
+      const originIso = project(buildPreview.gx + fp.w / 2, buildPreview.gy + fp.h / 2);
       for (const other of state.facilities) {
         const hasMatch = buildPreview.comboIds.some((cid) => {
           const c = COMBO_MAP[cid];
@@ -305,7 +328,7 @@ export function renderArcadeScene(
         });
         if (!hasMatch) continue;
         const ofp = getFacilityFootprint(other.defId, other.rotation);
-        const destIso = gridToIso(other.x + ofp.w / 2, other.y + ofp.h / 2);
+        const destIso = project(other.x + ofp.w / 2, other.y + ofp.h / 2);
         ctx.strokeStyle = '#facc15';
         ctx.lineWidth = 2.5;
         ctx.setLineDash([5, 4]);
@@ -326,8 +349,9 @@ export function renderArcadeScene(
     const def = FACILITY_MAP[fac.defId];
     if (!def) continue;
     const fp = getFacilityFootprint(fac.defId, fac.rotation);
-    const depth = fac.x + fp.w - 0.5 + (fac.y + fp.h - 0.5);
-    const bottomPt = gridToIso(fac.x + fp.w, fac.y + fp.h);
+    const v = footprint(fac.x, fac.y, fp.w, fp.h);
+    const depth = v.x + v.w + v.y + v.h - 1;
+    const bottomPt = gridToIso(v.x + v.w, v.y + v.h);
 
     items.push({
       depth,
@@ -336,9 +360,9 @@ export function renderArcadeScene(
         if (fac.uid === selectedFacilityUid) {
           ctx.strokeStyle = '#facc15';
           ctx.lineWidth = 2.2;
-          const topPt = gridToIso(fac.x, fac.y);
-          const rightPt = gridToIso(fac.x + fp.w, fac.y);
-          const leftPt = gridToIso(fac.x, fac.y + fp.h);
+          const topPt = gridToIso(v.x, v.y);
+          const rightPt = gridToIso(v.x + v.w, v.y);
+          const leftPt = gridToIso(v.x, v.y + v.h);
           ctx.beginPath();
           ctx.moveTo(topPt.x, topPt.y);
           ctx.lineTo(rightPt.x, rightPt.y);
@@ -355,8 +379,8 @@ export function renderArcadeScene(
           level: fac.level,
           time: animTime,
           nightFactor: lighting.nightFactor,
-          wTiles: fp.w,
-          hTiles: fp.h,
+          wTiles: v.w,
+          hTiles: v.h,
         });
 
         // Playable cabinet crisp subtle indicator pip on marquee
@@ -385,13 +409,15 @@ export function renderArcadeScene(
   }
 
   for (const cust of state.customers) {
-    const pos = gridToIso(cust.x + 0.5, cust.y + 0.5);
+    const pos = project(cust.x + 0.5, cust.y + 0.5);
+    const faces = ['se', 'sw', 'nw', 'ne'] as const;
+    const facing = faces[(faces.indexOf(cust.facing) + heading + 4) % 4];
     items.push({
-      depth: cust.x + cust.y + 0.55,
+      depth: pos.y / (TILE_H / 2) - 0.45,
       draw: () => {
         drawCustomerSprite(
           ctx,
-          cust,
+          heading === 0 ? cust : { ...cust, facing },
           state.customerProfiles[cust.profileId],
           pos.x,
           pos.y
@@ -401,9 +427,9 @@ export function renderArcadeScene(
   }
 
   for (const st of state.staff) {
-    const pos = gridToIso(st.x + 0.5, st.y + 0.5);
+    const pos = project(st.x + 0.5, st.y + 0.5);
     items.push({
-      depth: st.x + st.y + 0.56,
+      depth: pos.y / (TILE_H / 2) - 0.44,
       draw: () => {
         drawStaffSprite(ctx, st, pos.x, pos.y);
       },
@@ -415,9 +441,10 @@ export function renderArcadeScene(
     const def = FACILITY_MAP[buildPreview.defId];
     if (def) {
       const fp = getFacilityFootprint(buildPreview.defId, buildPreview.rotation);
-      const bottomPt = gridToIso(buildPreview.gx + fp.w, buildPreview.gy + fp.h);
+      const v = footprint(buildPreview.gx, buildPreview.gy, fp.w, fp.h);
+      const bottomPt = gridToIso(v.x + v.w, v.y + v.h);
       items.push({
-        depth: buildPreview.gx + fp.w + buildPreview.gy + fp.h,
+        depth: v.x + v.w + v.y + v.h,
         draw: () => {
           ctx.save();
           ctx.globalAlpha = buildPreview.canPlace ? 0.8 : 0.45;
@@ -428,8 +455,8 @@ export function renderArcadeScene(
             level: 1,
             time: animTime,
             nightFactor: lighting.nightFactor,
-            wTiles: fp.w,
-            hTiles: fp.h,
+            wTiles: v.w,
+            hTiles: v.h,
           });
           ctx.restore();
         },
@@ -444,7 +471,7 @@ export function renderArcadeScene(
 
   // 6. Floating Coin & Combo Popups
   for (const pop of engine.popups) {
-    const p = gridToIso(pop.x, pop.y);
+    const p = project(pop.x, pop.y);
     const prog = pop.age / pop.duration;
     const py = p.y - 26 - prog * 28;
     ctx.save();
@@ -503,7 +530,8 @@ export function screenToGridTile(
   const localX = (clientX - rect.left - (rect.width / 2 + camera.x)) / camera.zoom;
   const localY = (clientY - rect.top - (rect.height * 0.18 + camera.y)) / camera.zoom;
   const raw = isoToGrid(localX, localY);
-  return { gx: Math.floor(raw.x), gy: Math.floor(raw.y) };
+  const world = viewToWorld(raw.x, raw.y, camera.heading ?? 0, GRID_SIZE);
+  return { gx: Math.floor(world.x), gy: Math.floor(world.y) };
 }
 
 export function findFacilityAtTile(

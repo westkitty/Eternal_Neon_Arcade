@@ -1,3 +1,4 @@
+import { cabinetImpact } from './cabinetEffects';
 import { audioEngine } from '../game/audio';
 import { GAME_H, GAME_W, MicrogameAction, MicrogameEngine, MicrogameInputState, MicrogameStatus } from './types';
 
@@ -118,6 +119,7 @@ export class CosmicPinballGame implements MicrogameEngine {
         this.vx = nx * speed;
         this.vy = ny * speed;
         bmp.flash = 1;
+        cabinetImpact(this, bmp.x, bmp.y, '#c084fc', 1.2);
         this.score += 120;
         audioEngine.playSfx('brick');
       }
@@ -303,6 +305,7 @@ export class LaserHockeyGame implements MicrogameEngine {
     } else if (this.bx > GAME_W - 10) {
       if (inGoalY) {
         this.playerGoals += 1;
+        cabinetImpact(this, GAME_W-18, this.by, '#38bdf8', 2.2);
         this.score += 350;
         audioEngine.playSfx('coin');
         if (this.playerGoals >= 7) {
@@ -447,6 +450,7 @@ export class FighterClashGame implements MicrogameEngine {
         this.ehp = Math.max(0, this.ehp - dmg);
         this.ex += Math.sign(this.ex - this.px || 1) * 20;
         this.score += dmg * 10;
+        cabinetImpact(this, this.ex, this.py-20, '#fb7185', 1.6);
         this.hitFlash = 0.16;
         audioEngine.playSfx('brick');
         if (this.ehp <= 0) {
@@ -634,6 +638,7 @@ export class NeonBowlingGame implements MicrogameEngine {
       for (const p of this.pins) {
         if (!p.down && Math.hypot(this.bx - p.x, this.by - p.y) < 19) {
           p.down = true;
+          cabinetImpact(this, p.x, p.y, '#fbbf24', .9);
           this.score += 35;
           audioEngine.playSfx('brick');
           // Chain knock nearby pins
@@ -781,6 +786,7 @@ export class HoopFeverGame implements MicrogameEngine {
       if (this.ball.vy > 0 && Math.abs(this.ball.y - 110) < 14 && Math.abs(this.ball.x - this.hoopX) < 30) {
         this.streak += 1;
         this.score += 100 + this.streak * 40;
+        cabinetImpact(this, this.hoopX, 110, '#fb923c', 1.6);
         this.ball = null;
         audioEngine.playSfx('coin');
       } else if (this.ball.y > GAME_H + 15) {
@@ -907,6 +913,7 @@ export class CyberPongGame implements MicrogameEngine {
       this.vy += (this.by - this.py) * 4.5;
       this.rally += 1;
       this.score += 60 + this.rally * 10;
+      cabinetImpact(this, this.bx, this.by, '#38bdf8', .75);
       audioEngine.playSfx('paddle');
     } else if (this.vx > 0 && this.bx >= GAME_W - 34 && this.bx <= GAME_W - 18 && Math.abs(this.by - this.ay) < 42) {
       this.vx = -Math.abs(this.vx);

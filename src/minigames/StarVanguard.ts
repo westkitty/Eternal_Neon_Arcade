@@ -1,3 +1,4 @@
+import { cabinetImpact } from './cabinetEffects';
 import { audioEngine } from '../game/audio';
 import { GAME_H, GAME_W, MicrogameAction, MicrogameEngine, MicrogameInputState, MicrogameStatus } from './types';
 
@@ -197,6 +198,7 @@ export class StarVanguardGame implements MicrogameEngine {
   }
 
   private explode(x: number, y: number, color: string, count = 12): void {
+    cabinetImpact(this, x, y, color, count >= 20 ? 2.4 : count >= 10 ? 1.3 : .45);
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
       const spd = 40 + Math.random() * 130;

@@ -1,3 +1,4 @@
+import { cabinetImpact } from './cabinetEffects';
 import { audioEngine } from '../game/audio';
 import { GAME_H, GAME_W, MicrogameAction, MicrogameEngine, MicrogameInputState, MicrogameStatus } from './types';
 
@@ -165,11 +166,13 @@ export class PixelChompGame implements MicrogameEngine {
     if (cell === '.') {
       this.grid[ty][tx] = ' ';
       this.score += 20;
+      cabinetImpact(this, OFF_X + (tx+.5)*CELL, OFF_Y + (ty+.5)*CELL, '#fde047', .35);
       this.dotsRemaining -= 1;
       audioEngine.playSfx('chomp');
     } else if (cell === 'o') {
       this.grid[ty][tx] = ' ';
       this.score += 100;
+      cabinetImpact(this, OFF_X + (tx+.5)*CELL, OFF_Y + (ty+.5)*CELL, '#fde68a', 1.8);
       this.dotsRemaining -= 1;
       this.powerTimer = Math.max(4.5, 7.5 - this.level * 0.4);
       audioEngine.playSfx('powerup');
@@ -191,6 +194,7 @@ export class PixelChompGame implements MicrogameEngine {
       if (Math.hypot(g.x - this.px, g.y - this.py) < 0.62) {
         if (this.powerTimer > 0) {
           this.score += 250;
+          cabinetImpact(this, OFF_X + (g.x+.5)*CELL, OFF_Y + (g.y+.5)*CELL, '#a78bfa', 1.8);
           audioEngine.playSfx('explosion');
           g.x = 9;
           g.y = 7;

@@ -190,3 +190,19 @@
   .arcade-build-drawer, .arcade-inspector { width: auto; left: var(--arcade-safe-left); right: var(--arcade-safe-right); }
   .arcade-placement .arcade-confirm { width: 100%; order: 3; }
 }
+
+/* Camera compass and fullscreen controls stay accessible on short viewports. */
+.arcade-camera { grid-template-columns: repeat(2, max-content); }
+.arcade-fullscreen-wrap { display: flex; }
+.arcade-game-actions .arcade-fullscreen { width: 42px; flex-shrink: 0; }
+:fullscreen { background: #0b0f19; }
+@media (max-width: 767px), (pointer: coarse) and (max-width: 1024px) {
+  .arcade-camera { gap: 4px; }
+  .arcade-tutorial { width: calc(100% - 118px); }
+  .arcade-game-actions { gap: 3px; }
+  .arcade-game-actions .arcade-fullscreen { width: 40px; padding: 0; }
+  .arcade-fullscreen { width: 44px; height: 44px; }
+  .arcade-game-header .arcade-game-actions > button { gap: 3px; }
+}
+
+.arcade-title .arcade-fullscreen-wrap [role="status"], .arcade-game-actions .arcade-fullscreen-wrap [role="status"] { top:calc(100% + 8px); bottom:auto; margin-bottom:0; }

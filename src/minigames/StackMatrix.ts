@@ -1,3 +1,4 @@
+import { cabinetImpact } from './cabinetEffects';
 import { audioEngine } from '../game/audio';
 import { GAME_H, GAME_W, MicrogameAction, MicrogameEngine, MicrogameInputState, MicrogameStatus } from './types';
 
@@ -117,6 +118,7 @@ export class StackMatrixGame implements MicrogameEngine {
     let cleared = 0;
     for (let r = WELL_ROWS - 1; r >= 0; r--) {
       if (this.board[r].every((cell) => cell !== null)) {
+        for (let c = 1; c < WELL_COLS; c += 3) cabinetImpact(this, WELL_X + c * CELL, WELL_Y + (r + .5) * CELL, '#67e8f9', .85);
         this.board.splice(r, 1);
         this.board.unshift(Array(WELL_COLS).fill(null));
         cleared += 1;

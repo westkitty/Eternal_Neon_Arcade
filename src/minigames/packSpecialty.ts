@@ -1,3 +1,4 @@
+import { cabinetImpact } from './cabinetEffects';
 import { audioEngine } from '../game/audio';
 import {
   GAME_H,
@@ -327,6 +328,7 @@ export class LunarLanderGame implements MicrogameEngine {
       if (safe && onPad) {
         const pts = Math.round((350 + this.fuel * 4) * onPad.mult);
         this.score += pts;
+        cabinetImpact(this, this.x, this.y, '#67e8f9', 2.0);
         this.stage += 1;
         this.statusMsg = `Clean touchdown +${pts}`;
         audioEngine.playSfx('fanfare');
@@ -580,6 +582,7 @@ export class TankDuelGame implements MicrogameEngine {
         let hit = false;
         for (let j = this.enemies.length - 1; j >= 0; j--) {
           if (Math.hypot(s.x - this.enemies[j].x, s.y - this.enemies[j].y) < 16) {
+            cabinetImpact(this, this.enemies[j].x, this.enemies[j].y, '#fb923c', 2.0);
             this.enemies.splice(j, 1);
             this.score += 180;
             hit = true;
@@ -761,6 +764,7 @@ export class SubHunterGame implements MicrogameEngine {
           const s = this.subs[j];
           if (Math.abs(o.x - s.x) < 26 && Math.abs(o.y - s.y) < 14) {
             this.score += s.pts;
+            cabinetImpact(this, s.x, s.y, '#38bdf8', 1.8);
             this.sunk += 1;
             this.subs.splice(j, 1);
             hit = true;
@@ -1116,6 +1120,7 @@ export class VrHoloSliceGame implements MicrogameEngine {
           audioEngine.playSfx('error');
           return;
         }
+        cabinetImpact(this, o.x, o.y, '#e879f9', 1.3);
         this.orbs.splice(i, 1);
         this.sliced += 1;
         comboHits += 1;

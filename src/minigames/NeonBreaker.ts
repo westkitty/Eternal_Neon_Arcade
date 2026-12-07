@@ -1,3 +1,4 @@
+import { cabinetImpact } from './cabinetEffects';
 import { audioEngine } from '../game/audio';
 import { GAME_H, GAME_W, MicrogameAction, MicrogameEngine, MicrogameInputState, MicrogameStatus } from './types';
 
@@ -123,6 +124,7 @@ export class NeonBreakerGame implements MicrogameEngine {
   }
 
   private emitSparks(x: number, y: number, color: string): void {
+    cabinetImpact(this, x, y, color, 1.15);
     for (let i = 0; i < 8; i++) {
       const a = Math.random() * Math.PI * 2;
       const spd = 45 + Math.random() * 110;

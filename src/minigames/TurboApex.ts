@@ -1,3 +1,4 @@
+import { cabinetImpact } from './cabinetEffects';
 import { audioEngine } from '../game/audio';
 import { GAME_H, GAME_W, MicrogameAction, MicrogameEngine, MicrogameInputState, MicrogameStatus } from './types';
 
@@ -133,6 +134,7 @@ export class TurboApexGame implements MicrogameEngine {
         this.boostTimer = 1.15;
         this.speed = Math.max(this.speed, 245);
         this.score += 75;
+        cabinetImpact(this, this.x, this.y, '#22d3ee', 1.3);
         audioEngine.playSfx('powerup');
       }
     }
@@ -146,6 +148,7 @@ export class TurboApexGame implements MicrogameEngine {
         // Completed a full lap!
         audioEngine.playSfx('lap');
         this.score += 450 + Math.round(this.timeLeft * 12);
+        cabinetImpact(this, this.x, this.y, '#fbbf24', 2.2);
         if (this.lap >= TOTAL_LAPS) {
           this.finishedAllLaps = true;
           this.score += Math.round(this.timeLeft * 45);

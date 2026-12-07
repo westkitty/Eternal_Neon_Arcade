@@ -13,6 +13,8 @@ import {
   MicrogameStatus,
 } from '../minigames/types';
 import { RotateCcw, Trophy, X } from 'lucide-react';
+import { FullscreenButton } from './FullscreenButton';
+import { CabinetEffects } from '../minigames/cabinetEffects';
 
 interface MinigameModalProps {
   minigameId: MinigameId;
@@ -44,6 +46,7 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
     lane2: false,
     lane3: false,
   });
+  const effectsRef = useRef<CabinetEffects | null>(null);
   const reportedOverRef = useRef(false);
   const activeCanvasPointerRef = useRef<number | null>(null);
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -77,6 +80,9 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
 
     const instance = createMicrogameInstance(minigameId);
     gameRef.current = instance;
+    const effects = new CabinetEffects(meta.accent, window.matchMedia('(pointer: coarse)').matches ? 96 : 160);
+    effects.reset(instance);
+    effectsRef.current = effects;
     reportedOverRef.current = false;
     setRewardInfo(null);
 
@@ -91,13 +97,14 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
       const game = gameRef.current;
       if (game && !document.hidden) {
         game.update(dt, inputRef.current);
+        const st = game.getStatus();
+        effects.step(game, st, dt, window.matchMedia('(prefers-reduced-motion: reduce)').matches);
         const canvas = canvasRef.current;
         const ctx = canvas?.getContext('2d');
         if (ctx) {
           game.render(ctx);
+          effects.draw(ctx);
         }
-
-        const st = game.getStatus();
         hudAccum += dt;
         if (hudAccum >= 0.08 || (st.isOver && !reportedOverRef.current)) {
           hudAccum = 0;
@@ -242,6 +249,8 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
       window.removeEventListener('blur', clearInputs);
       document.removeEventListener('visibilitychange', onVisibility);
       clearInputs();
+      effects.reset(instance);
+      effectsRef.current = null;
       gameRef.current = null;
       engine.setModalPaused(false);
       audioEngine.setMode('floor');
@@ -251,6 +260,7 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
   const handleRestart = () => {
     if (!gameRef.current) return;
     gameRef.current.reset();
+    effectsRef.current?.reset(gameRef.current);
     reportedOverRef.current = false;
     setRewardInfo(null);
     setStatus(gameRef.current.getStatus());
@@ -335,7 +345,8 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
             <p className="arcade-desktop-instructions text-[11px] text-slate-400 truncate">{meta.controlsDesktop}</p>
             <p className="arcade-touch-instructions text-[11px] text-slate-300">{meta.controlsTouch}</p>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="arcade-game-actions flex items-center gap-2 shrink-0">
+            <FullscreenButton />
             <button
               type="button"
               onClick={handleRestart}

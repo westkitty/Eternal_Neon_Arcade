@@ -1,3 +1,4 @@
+import { cabinetImpact } from './cabinetEffects';
 import { audioEngine } from '../game/audio';
 import { GAME_H, GAME_W, MicrogameAction, MicrogameEngine, MicrogameInputState, MicrogameStatus } from './types';
 
@@ -90,6 +91,7 @@ export class BeatPulseDXGame implements MicrogameEngine {
     }
 
     if (best && bestDelta <= 0.19) {
+      cabinetImpact(this, (GAME_W - 256) / 2 + (lane + .5) * 64, HIT_Y, LANE_COLORS[lane], bestDelta <= .068 ? 1.6 : .8);
       best.hit = true;
       this.combo += 1;
       if (this.combo > this.maxCombo) this.maxCombo = this.combo;

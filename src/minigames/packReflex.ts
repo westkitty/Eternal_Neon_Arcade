@@ -1,3 +1,4 @@
+import { cabinetImpact } from './cabinetEffects';
 import { audioEngine } from '../game/audio';
 import {
   GAME_H,
@@ -183,6 +184,7 @@ export class ClawCraneGame implements MicrogameEngine {
         this.heldPrize.y += 320 * dt;
         if (this.heldPrize.y >= 310) {
           this.heldPrize.collected = true;
+          cabinetImpact(this, this.heldPrize.x, this.heldPrize.y, '#fbbf24', 1.5);
           this.score += this.heldPrize.pts;
           this.caughtCount += 1;
           this.flash = 1;
@@ -409,6 +411,7 @@ export class MoleBopGame implements MicrogameEngine {
       this.combo += 1;
       this.bops += 1;
       const base = p.kind === 'gold' ? 180 : 75;
+      cabinetImpact(this, p.cx, p.cy, p.kind === 'gold' ? '#facc15' : '#f472b6', p.kind === 'gold' ? 2 : 1);
       this.score += base + Math.min(120, this.combo * 12);
       audioEngine.playSfx(p.kind === 'gold' ? 'combo' : 'hit');
     }
@@ -978,6 +981,7 @@ export class BarrelClimbGame implements MicrogameEngine {
     // Reached golden cartridge at top-left!
     if (Math.hypot(this.px - 74, this.py - 80) < 24) {
       this.score += 500 * this.stage;
+      cabinetImpact(this, 74, 80, '#fde047', 2.2);
       this.stage += 1;
       this.px = 56;
       this.py = 316;
@@ -1195,6 +1199,7 @@ export class BulletDodgeGame implements MicrogameEngine {
     if (Math.hypot(this.px - this.shard.x, this.py - this.shard.y) < 20) {
       this.shards += 1;
       this.score += 140;
+      cabinetImpact(this, this.shard.x, this.shard.y, '#a78bfa', 1.2);
       audioEngine.playSfx('pickup');
       this.shard = {
         x: 42 + Math.random() * (GAME_W - 84),
@@ -1380,6 +1385,7 @@ export class CoopBrawlerGame implements MicrogameEngine {
           e.x += this.facing * 24;
           landed = true;
           this.score += 45;
+          cabinetImpact(this, e.x, e.y-15, '#fb923c', e.hp<=0?1.9:.85);
           if (e.hp <= 0) {
             this.enemies.splice(i, 1);
             this.koCount += 1;

@@ -1,3 +1,4 @@
+import { cabinetImpact } from './cabinetEffects';
 import { audioEngine } from '../game/audio';
 import { GAME_H, GAME_W, MicrogameAction, MicrogameEngine, MicrogameInputState, MicrogameStatus } from './types';
 
@@ -279,6 +280,7 @@ export class AstroDriftGame implements MicrogameEngine {
           this.shots.splice(i, 1);
           this.rocks.splice(j, 1);
           this.score += r.tier === 3 ? 80 : r.tier === 2 ? 120 : 180;
+          cabinetImpact(this, r.x, r.y, '#fbbf24', r.tier === 3 ? 2.1 : 1.2);
           audioEngine.playSfx('explosion');
           if (r.tier > 1) {
             const nt = (r.tier - 1) as 1 | 2;
@@ -671,6 +673,7 @@ export class MissileShieldGame implements MicrogameEngine {
 
       if (this.blasts.some((b) => Math.hypot(b.x - m.x, b.y - m.y) <= b.r + 3)) {
         this.incoming.splice(i, 1);
+        cabinetImpact(this, m.x, m.y, '#67e8f9', 1.5);
         this.score += 120;
         audioEngine.playSfx('brick');
       }
@@ -834,6 +837,7 @@ export class CentiBlasterGame implements MicrogameEngine {
           this.shrooms.push({ x: seg.x, y: seg.y, hp: 3 });
           this.segs.splice(c, 1);
           this.score += 110;
+          cabinetImpact(this, seg.x, seg.y, '#34d399', 1.1);
           audioEngine.playSfx('brick');
           break;
         }
@@ -1011,6 +1015,7 @@ export class JetpackDashGame implements MicrogameEngine {
       c.x -= speed * dt;
       if (!c.taken && Math.hypot(c.x - 90, c.y - this.py) < 18) {
         c.taken = true;
+        cabinetImpact(this, c.x, c.y, '#facc15', .8);
         this.score += 50;
         audioEngine.playSfx('coin');
       }
@@ -1120,6 +1125,7 @@ export class RailDeadeyeGame implements MicrogameEngine {
           this.streak += 1;
           const mult = Math.min(4, 1 + Math.floor(this.streak / 5));
           this.score += (t.kind === 'gold' ? 220 : 100) * mult;
+          cabinetImpact(this, x, y, '#facc15', t.kind === 'gold' ? 1.8 : .9);
           this.flash = { x, y, timer: 0.22, color: '#facc15' };
           audioEngine.playSfx('brick');
         }

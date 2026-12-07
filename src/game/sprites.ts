@@ -466,6 +466,24 @@ export function drawFacilitySprite(
     case 'snack_bar':
     case 'boba_bar':
     case 'ticket_desk': {
+      // A dedicated popcorn cart has its own striped box, glass kettle and animated kernels.
+      if (def.id === 'popcorn_cart') {
+        drawIsoBox(ctx, cx, cy-5, 19, 9.5, 14, '#fff1c5', '#b91c1c', '#7f1d1d');
+        ctx.fillStyle='#0f172a';
+        for(const off of [-13,13]) {ctx.beginPath();ctx.arc(cx+off,cy-4,5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fbbf24';ctx.fillRect(cx+off-1,cy-5,2,2);ctx.fillStyle='#0f172a';}
+        for(let i=0;i<5;i++){ctx.fillStyle=i%2?'#fef3c7':'#dc2626';ctx.fillRect(cx-13+i*5,cy-16-i*.15,4,8);}
+        drawIsoBox(ctx,cx,cy-21,16,8,20,'#9f1239','rgba(253,230,138,.25)','rgba(254,243,199,.35)','#fcd34d');
+        ctx.fillStyle='#f59e0b';ctx.fillRect(cx-9,cy-30,18,4);
+        for(let i=0;i<12;i++){ctx.fillStyle=i%3===0?'#fbbf24':'#fff3cc';ctx.fillRect(cx-10+(i*7)%20,cy-28+(i*3)%4,2.8,2.8);}
+        if(!broken) for(let i=0;i<(active?8:4);i++){
+          const p=(time*(active?2.8:1.6)+i*.137)%1;
+          ctx.fillStyle=i%3===0?'#fde68a':'#fff7df';
+          ctx.fillRect(cx-10+(i*13)%20+Math.sin(p*6.28+i)*1.6,cy-27-Math.sin(p*Math.PI)*12,2.3,2.3);
+        }
+        drawIsoBox(ctx,cx,cy-43,19,9.5,5,'#fef3c7','#dc2626','#991b1b');
+        ctx.font='bold 6px ui-monospace, monospace';ctx.textAlign='center';ctx.fillStyle='#fef3c7';ctx.fillText('POP',cx,cy-44);
+        break;
+      }
       // Counter base
       drawIsoBox(ctx, cx, cy - 2, 23, 11.5, 16, '#f8fafc', primaryLeft, primaryRight);
       // Striped canopy/awning posts
@@ -487,6 +505,12 @@ export function drawFacilitySprite(
         ctx.fillStyle = col;
         ctx.fillRect(cx - 7 + idx * 6, cy - 23 - (idx % 2) * 2, 4, 6);
       });
+      if (def.spriteKind === 'snack_bar') {
+        ctx.fillStyle='#fff7df';ctx.fillRect(cx+10,cy-27,9,8);
+        ctx.fillStyle='#dc2626';ctx.fillRect(cx+11,cy-26,2,7);ctx.fillRect(cx+15,cy-26,2,7);
+        for(let i=0;i<5;i++){ctx.fillStyle=i%2?'#fde68a':'#fff7df';ctx.fillRect(cx+9+(i*3)%10,cy-29-(i%2)*2,3,3);}
+        if(!broken) for(let i=0;i<(active?5:2);i++){const p=(time*1.8+i*.27)%1;ctx.fillStyle='#fde68a';ctx.fillRect(cx+10+(i*5)%8,cy-30-Math.sin(p*Math.PI)*7,2,2);}
+      }
       break;
     }
 

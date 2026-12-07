@@ -46,6 +46,33 @@ try {
     await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('eternal_arcade_autosave_v1')));
     assert.equal(saved.facilities.length,4,'single confirmed purchase saved');
+    const clockwise = page.getByRole('button',{name:'Rotate view clockwise'});
+    const counter = page.getByRole('button',{name:'Rotate view counterclockwise'});
+    for(const direction of ['E','S','W','N']){
+      await clockwise.tap();
+      assert.equal(await floor.getAttribute('data-heading'),direction,'cardinal camera cycle');
+    }
+    await counter.tap();
+    assert.equal(await floor.getAttribute('data-heading'),'W');
+    await clockwise.tap();
+    await clockwise.tap();
+    assert.equal(await floor.getAttribute('data-heading'),'E');
+    await nav.getByRole('button',{name:'Build',exact:true}).tap();
+    await page.getByTestId('build-drawer').getByRole('button',{name:/Popcorn Cart/}).tap();
+    // The world tile (10,12) projects into view tile (11,10) at heading E.
+    const viewTile={x:11.5,y:10.5};
+    await floor.tap({position:{x:floorBox.width/2+(viewTile.x-viewTile.y)*28*zoom,
+      y:floorBox.height*.5+((viewTile.x+viewTile.y)*14-336)*zoom}});
+    assert(await confirm.isEnabled(),'rotated popcorn placement is valid');
+    await confirm.tap();
+    await page.getByRole('button',{name:'Done',exact:true}).tap();
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
+    const rotatedSave=await page.evaluate(() => JSON.parse(localStorage.getItem('eternal_arcade_autosave_v1')));
+    const popcorn=rotatedSave.facilities.find(f=>f.defId==='popcorn_cart');
+    assert.equal(rotatedSave.facilities.length,5,'rotated build count');
+    assert(popcorn && popcorn.x===10 && popcorn.y===12,'rotation preserves authoritative world position');
+    await counter.tap();
+    assert.equal(await floor.getAttribute('data-heading'),'N');
     // Exercise a shooter and rhythm game with the real touch controls.
     for (const query of ['Star Vanguard','Beat Pulse']) {
       await nav.getByRole('button',{name:'40 Games',exact:true}).tap();
@@ -75,6 +102,19 @@ try {
   const page = await browser.newPage({viewport:{width:1280,height:800}});
   await page.goto(url);
   await page.getByRole('button',{name:'Start New Arcade'}).click();
+  if(await page.evaluate(()=>document.fullscreenEnabled)){
+    await page.getByRole('button',{name:'Enter fullscreen',exact:true}).click();
+    await page.waitForFunction(()=>Boolean(document.fullscreenElement));
+    await page.getByRole('button',{name:'Exit fullscreen',exact:true}).click();
+    await page.waitForFunction(()=>!document.fullscreenElement);
+    console.log('PASS native fullscreen round trip');
+  } else {
+    console.log('SKIP native fullscreen: browser does not expose the API');
+  }
+  await page.keyboard.press('e');
+  assert.equal(await page.getByTestId('arcade-floor').getAttribute('data-heading'),'E');
+  await page.keyboard.press('q');
+  assert.equal(await page.getByTestId('arcade-floor').getAttribute('data-heading'),'N');
   await page.getByRole('button',{name:'Build',exact:true}).click();
   await page.getByTestId('build-drawer').getByRole('button',{name:/Pixel Chomp/}).click();
   assert.equal(await page.getByTestId('build-drawer').count(),1,'desktop build drawer unexpectedly closed');

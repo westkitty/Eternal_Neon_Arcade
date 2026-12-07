@@ -4,6 +4,7 @@ import { drawFacilitySprite } from '../game/sprites';
 import { hasAutosave, parseImportedState } from '../game/storage';
 import { GameState } from '../game/types';
 import { Play, FolderOpen, Upload, Sparkles } from 'lucide-react';
+import { FullscreenButton } from './FullscreenButton';
 
 interface TitleScreenProps {
   onNewGame: (arcadeName: string) => void;
@@ -127,6 +128,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
     <div className="arcade-title relative w-full h-full flex items-center justify-center overflow-hidden p-4">
       <canvas ref={canvasRef} className="absolute inset-0 w-full h-full block" />
 
+      <div className="absolute top-3 right-3 z-20"><FullscreenButton /></div>
       <div className="arcade-title-card relative z-10 w-full max-w-md rounded-2xl bg-[#0e1424]/92 border border-white/15 p-6 sm:p-8 shadow-2xl backdrop-blur-md">
         <div className="text-center space-y-2 mb-6">
           <p className="text-xs font-medium tracking-widest text-amber-400">

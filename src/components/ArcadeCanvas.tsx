@@ -7,8 +7,11 @@ import {
   HoverBuildPreview,
   renderArcadeScene,
   screenToGridTile,
+  rotateCameraView,
 } from '../game/renderer';
-import { Minus, Plus, RotateCw, LocateFixed, X } from 'lucide-react';
+import { Minus, Plus, RotateCw, RotateCcw, LocateFixed, X } from 'lucide-react';
+import { HEADINGS, QuarterTurn } from '../game/isometricView';
+import { FullscreenButton } from './FullscreenButton';
 
 interface ArcadeCanvasProps {
   engine: ArcadeSimulationEngine;
@@ -36,7 +39,8 @@ export const ArcadeCanvas: React.FC<ArcadeCanvasProps> = ({
   inputDisabled,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const cameraRef = useRef<CameraState>({ x: 0, y: 18, zoom: 1.05 });
+  const cameraRef = useRef<CameraState>({ x: 0, y: 18, zoom: 1.05, heading: 0 });
+  const [heading, setHeading] = useState<QuarterTurn>(0);
   const hoverTileRef = useRef<{ x: number; y: number } | null>(null);
   const [hoverCombos, setHoverCombos] = useState<string[]>([]);
   const dragRef = useRef<{
@@ -192,7 +196,10 @@ export const ArcadeCanvas: React.FC<ArcadeCanvasProps> = ({
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
 
       keysDownRef.current.add(e.code);
-      if (e.code === 'KeyR' && activePlacementDefId) {
+      if (e.code === 'KeyQ' || e.code === 'KeyE') {
+        e.preventDefault();
+        if (!e.repeat) turnView(e.code === 'KeyQ' ? -1 : 1);
+      } else if (e.code === 'KeyR' && activePlacementDefId) {
         e.preventDefault();
         onRotate();
       } else if (e.code === 'Escape') {
@@ -377,7 +384,20 @@ export const ArcadeCanvas: React.FC<ArcadeCanvasProps> = ({
 
   const recenterCamera = () => {
     const canvas = canvasRef.current;
-    if (canvas) cameraRef.current = getDefaultCamera(canvas.clientWidth, canvas.clientHeight);
+    if (canvas) cameraRef.current = { ...getDefaultCamera(canvas.clientWidth, canvas.clientHeight), heading: cameraRef.current.heading ?? 0 };
+  };
+
+  const turnView = (delta: number) => {
+    const canvas = canvasRef.current;
+    if (!canvas || inputDisabled || pointersRef.current.size) return;
+    cameraRef.current = rotateCameraView(cameraRef.current, canvas.clientWidth, canvas.clientHeight, delta);
+    clampCamera(cameraRef.current);
+    setHeading(cameraRef.current.heading ?? 0);
+    // A chosen touch target is a world tile and remains selected across a turn.
+    if (!touchTarget) {
+      hoverTileRef.current = null;
+      setHoverCombos([]);
+    }
   };
 
   const activeDef = activePlacementDefId ? FACILITY_MAP[activePlacementDefId] : null;
@@ -392,7 +412,8 @@ export const ArcadeCanvas: React.FC<ArcadeCanvasProps> = ({
       <canvas
         ref={canvasRef}
         data-testid="arcade-floor"
-        aria-label="Arcade floor. Drag to pan, pinch to zoom, tap cabinets to inspect."
+        data-heading={HEADINGS[heading]}
+        aria-label="Arcade floor. Drag to pan, pinch to zoom, Q and E rotate view, tap cabinets to inspect."
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -454,7 +475,15 @@ export const ArcadeCanvas: React.FC<ArcadeCanvasProps> = ({
       )}
 
       {/* Subtle Bottom-Right Camera Zoom Controls */}
-      <div className="arcade-camera pointer-events-auto absolute right-3 bottom-20 z-10 flex flex-col gap-1.5">
+      <div className="arcade-camera pointer-events-auto absolute right-3 bottom-20 z-10 grid grid-cols-2 gap-1.5">
+        <button type="button" aria-label="Rotate view counterclockwise" title="Turn view left (Q)"
+          onClick={() => turnView(-1)} className="arcade-camera-button w-10 h-10 flex items-center justify-center rounded-lg bg-[#141b29]/90 border border-white/10 text-slate-200">
+          <RotateCcw className="w-4 h-4" />
+        </button>
+        <button type="button" aria-label="Rotate view clockwise" title="Turn view right (E)"
+          onClick={() => turnView(1)} className="arcade-camera-button w-10 h-10 flex items-center justify-center gap-0.5 rounded-lg bg-[#141b29]/90 border border-amber-400/50 text-amber-200">
+          <RotateCw className="w-3.5 h-3.5" /><span data-testid="view-heading" aria-live="polite" className="text-[11px] font-bold">{HEADINGS[heading]}</span>
+        </button>
         <button
           type="button"
           onClick={() => adjustZoom(0.18)}
@@ -479,6 +508,7 @@ export const ArcadeCanvas: React.FC<ArcadeCanvasProps> = ({
         >
           <LocateFixed className="w-4 h-4" />
         </button>
+        <FullscreenButton />
       </div>
     </div>
   );

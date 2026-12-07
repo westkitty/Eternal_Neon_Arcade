@@ -1,3 +1,4 @@
+import { cabinetImpact } from './cabinetEffects';
 import { audioEngine } from '../game/audio';
 import {
   GAME_H,
@@ -129,6 +130,7 @@ export class GemCascadeGame implements MicrogameEngine {
     }
     if (found === 0) return false;
     if (award) {
+      for (let r=0;r<8;r++) for (let c=0;c<8;c++) if(mark[r][c]) cabinetImpact(this, this.ox+(c+.5)*this.cell, this.oy+(r+.5)*this.cell, GEM_COLORS[this.grid[r][c]], .65);
       this.matches += 1;
       this.score += found * 35 * mult;
     }
@@ -385,6 +387,8 @@ export class BubblePopGame implements MicrogameEngine {
 
     if (cluster.length >= 3) {
       for (const [r, c] of cluster) {
+        const p = this.cellPos(r,c);
+        cabinetImpact(this, p.x, p.y, BUBBLE_COLORS[colVal], .65);
         this.board[r][c] = -1;
       }
       this.cleared += cluster.length;
@@ -1153,6 +1157,7 @@ export class MineSweepGame implements MicrogameEngine {
       const t = this.board[r][c];
       if (t.revealed || t.mine || t.flagged) continue;
       t.revealed = true;
+      cabinetImpact(this, this.ox+(c+.5)*this.cell, this.oy+(r+.5)*this.cell, '#67e8f9', .25);
       this.score += 20;
       if (t.adj === 0) {
         for (let dr = -1; dr <= 1; dr++) {
