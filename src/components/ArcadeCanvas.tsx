@@ -48,6 +48,16 @@ export const ArcadeCanvas: React.FC<ArcadeCanvasProps> = ({
     moved: boolean;
   }>({ active: false, startX: 0, startY: 0, camX: 0, camY: 0, moved: false });
   const keysDownRef = useRef<Set<string>>(new Set());
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const multiGestureRef = useRef(false);
+  const cameraInitializedRef = useRef(false);
+  const [touchTarget, setTouchTarget] = useState<{ x: number; y: number } | null>(null);
+  const isCompact = () => window.matchMedia('(max-width: 767px), (pointer: coarse) and (max-width: 1024px)').matches;
+  const getDefaultCamera = (width: number, height: number): CameraState => {
+    if (!isCompact()) return { x: 0, y: 18, zoom: 1.05 };
+    const zoom = Math.max(0.55, Math.min(1.05, width / 680, height / 540));
+    return { x: 0, y: height * 0.32 - 336 * zoom, zoom };
+  };
 
   // Determine active placement defId (build new or relocate existing)
   const relocatingFac = relocateFacilityUid
@@ -55,11 +65,44 @@ export const ArcadeCanvas: React.FC<ArcadeCanvasProps> = ({
     : null;
   const activePlacementDefId = relocatingFac ? relocatingFac.defId : buildDefId;
 
-  // Main animation & simulation loop (cleanly pauses when inputDisabled/modal paused)
+  useEffect(() => {
+    hoverTileRef.current = null;
+    setTouchTarget(null);
+    setHoverCombos([]);
+  }, [activePlacementDefId, relocateFacilityUid]);
+
+  useEffect(() => {
+    if (inputDisabled) {
+      pointersRef.current.clear();
+      dragRef.current.active = false;
+      multiGestureRef.current = false;
+      keysDownRef.current.clear();
+    }
+  }, [inputDisabled]);
+
+  // The simulation clock is independent of the floor rendering budget.
   useEffect(() => {
     let rafId = 0;
     let lastTime = performance.now();
     let animTime = 0;
+    let lastDraw = -Infinity;
+    const canvas = canvasRef.current;
+    let width = canvas?.clientWidth || 0;
+    let height = canvas?.clientHeight || 0;
+    const ctx = canvas?.getContext('2d');
+    const resize = () => {
+      if (!canvas) return;
+      width = canvas.clientWidth;
+      height = canvas.clientHeight;
+      if (!cameraInitializedRef.current && width && height) {
+        cameraRef.current = getDefaultCamera(width, height);
+        cameraInitializedRef.current = true;
+      }
+      lastDraw = -Infinity;
+    };
+    const observer = canvas ? new ResizeObserver(resize) : null;
+    if (canvas) observer?.observe(canvas);
+    resize();
 
     const frame = (now: number) => {
       const dt = Math.min(0.05, (now - lastTime) / 1000);
@@ -77,21 +120,20 @@ export const ArcadeCanvas: React.FC<ArcadeCanvasProps> = ({
         clampCamera(cameraRef.current);
       }
 
-      // Advance simulation engine
-      engine.step(dt);
-
-      const canvas = canvasRef.current;
-      if (canvas) {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const rect = canvas.getBoundingClientRect();
-        const targetW = Math.max(1, Math.floor(rect.width * dpr));
-        const targetH = Math.max(1, Math.floor(rect.height * dpr));
+      // Retain simulation speed while skipping covered or background rendering.
+      if (!document.hidden) engine.step(dt);
+      const compact = isCompact();
+      if (canvas && ctx && width > 0 && height > 0 && !document.hidden &&
+          !inputDisabled && (!compact || now - lastDraw >= 30)) {
+        lastDraw = now;
+        const dpr = Math.min(window.devicePixelRatio || 1, compact ? 1.5 : 2);
+        const targetW = Math.max(1, Math.floor(width * dpr));
+        const targetH = Math.max(1, Math.floor(height * dpr));
         if (canvas.width !== targetW || canvas.height !== targetH) {
           canvas.width = targetW;
           canvas.height = targetH;
         }
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
+        {
           ctx.save();
           ctx.scale(dpr, dpr);
 
@@ -119,8 +161,8 @@ export const ArcadeCanvas: React.FC<ArcadeCanvasProps> = ({
 
           renderArcadeScene(
             ctx,
-            rect.width,
-            rect.height,
+            width,
+            height,
             engine,
             cameraRef.current,
             selectedFacilityUid,
@@ -138,6 +180,7 @@ export const ArcadeCanvas: React.FC<ArcadeCanvasProps> = ({
     rafId = window.requestAnimationFrame(frame);
     return () => {
       window.cancelAnimationFrame(rafId);
+      observer?.disconnect();
     };
   }, [engine, selectedFacilityUid, activePlacementDefId, relocateFacilityUid, rotation, inputDisabled]);
 
@@ -179,7 +222,7 @@ export const ArcadeCanvas: React.FC<ArcadeCanvasProps> = ({
   const clampCamera = (cam: CameraState) => {
     cam.x = Math.max(-720, Math.min(720, cam.x));
     cam.y = Math.max(-520, Math.min(460, cam.y));
-    cam.zoom = Math.max(0.55, Math.min(2.0, cam.zoom));
+    cam.zoom = Math.max(isCompact() ? 0.35 : 0.55, Math.min(2.0, cam.zoom));
   };
 
   const updateHover = (clientX: number, clientY: number) => {
@@ -203,60 +246,115 @@ export const ArcadeCanvas: React.FC<ArcadeCanvasProps> = ({
     }
   };
 
+  const getPinch = () => {
+    const points = Array.from(pointersRef.current.values());
+    if (points.length < 2) return null;
+    const [a, b] = points;
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, distance: Math.hypot(a.x - b.x, a.y - b.y) };
+  };
+
+  const startDrag = (x: number, y: number, moved = false) => {
+    dragRef.current = { active: true, startX: x, startY: y, camX: cameraRef.current.x, camY: cameraRef.current.y, moved };
+  };
+
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (inputDisabled) return;
+    if (inputDisabled || (e.pointerType === 'mouse' && e.button !== 0)) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    dragRef.current = {
-      active: true,
-      startX: e.clientX,
-      startY: e.clientY,
-      camX: cameraRef.current.x,
-      camY: cameraRef.current.y,
-      moved: false,
-    };
-    updateHover(e.clientX, e.clientY);
+    const pointers = pointersRef.current;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size > 1) {
+      multiGestureRef.current = true;
+      dragRef.current.active = false;
+      return;
+    }
+    multiGestureRef.current = false;
+    startDrag(e.clientX, e.clientY);
+    if (e.pointerType === 'mouse' && !touchTarget) updateHover(e.clientX, e.clientY);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (inputDisabled) return;
+    const pointers = pointersRef.current;
+    if (!pointers.has(e.pointerId)) {
+      if (pointers.size === 0 && e.pointerType === 'mouse' && !touchTarget) updateHover(e.clientX, e.clientY);
+      return;
+    }
+    const before = getPinch();
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const after = getPinch();
+    if (before && after && before.distance > 1) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const cam = cameraRef.current;
+      const oldZoom = cam.zoom;
+      const baseX = rect.left + rect.width / 2;
+      const baseY = rect.top + rect.height * 0.18;
+      cam.zoom *= after.distance / before.distance;
+      clampCamera(cam);
+      const ratio = cam.zoom / oldZoom;
+      cam.x = after.x - baseX - (before.x - baseX - cam.x) * ratio;
+      cam.y = after.y - baseY - (before.y - baseY - cam.y) * ratio;
+      clampCamera(cam);
+      return;
+    }
     if (dragRef.current.active) {
       const dx = e.clientX - dragRef.current.startX;
       const dy = e.clientY - dragRef.current.startY;
-      if (Math.hypot(dx, dy) > 6) {
-        dragRef.current.moved = true;
-      }
+      if (Math.hypot(dx, dy) > (e.pointerType === 'touch' ? 10 : 6)) dragRef.current.moved = true;
       if (dragRef.current.moved) {
         cameraRef.current.x = dragRef.current.camX + dx;
         cameraRef.current.y = dragRef.current.camY + dy;
         clampCamera(cameraRef.current);
       }
     }
-    updateHover(e.clientX, e.clientY);
+    if (e.pointerType === 'mouse' && !touchTarget) updateHover(e.clientX, e.clientY);
+  };
+
+  const finishPointer = (pointerId: number) => {
+    const pointers = pointersRef.current;
+    if (!pointers.delete(pointerId)) return false;
+    const wasTap = !multiGestureRef.current && !dragRef.current.moved;
+    if (pointers.size) {
+      const remaining = pointers.values().next().value;
+      if (remaining) startDrag(remaining.x, remaining.y, true);
+    } else {
+      dragRef.current.active = false;
+      multiGestureRef.current = false;
+    }
+    return wasTap;
+  };
+
+  const placeAt = (gx: number, gy: number) => {
+    if (!activePlacementDefId || inputDisabled) return;
+    const res = relocateFacilityUid
+      ? engine.relocateFacility(relocateFacilityUid, gx, gy, rotation)
+      : engine.placeFacility(activePlacementDefId, gx, gy, rotation);
+    if (res.ok) {
+      setTouchTarget(null);
+      hoverTileRef.current = null;
+      setHoverCombos([]);
+    }
+    onPlaced(res);
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (inputDisabled) return;
-    const wasMoved = dragRef.current.moved;
-    dragRef.current.active = false;
-    if (wasMoved) return;
-
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
+    if (!finishPointer(e.pointerId) || inputDisabled) return;
+    const rect = e.currentTarget.getBoundingClientRect();
     const { gx, gy } = screenToGridTile(e.clientX, e.clientY, rect, cameraRef.current);
-
     if (activePlacementDefId) {
-      if (relocateFacilityUid) {
-        const res = engine.relocateFacility(relocateFacilityUid, gx, gy, rotation);
-        onPlaced(res);
+      if (e.pointerType !== 'mouse' || isCompact()) {
+        if (gx >= 0 && gy >= 0 && gx < GRID_SIZE && gy < GRID_SIZE) {
+          updateHover(e.clientX, e.clientY);
+          setTouchTarget({ x: gx, y: gy });
+        } else {
+          hoverTileRef.current = null;
+          setTouchTarget(null);
+          setHoverCombos([]);
+        }
       } else {
-        const res = engine.placeFacility(activePlacementDefId, gx, gy, rotation);
-        onPlaced(res);
+        placeAt(gx, gy);
       }
       return;
     }
-
-    // Select facility under cursor (check exact tile, then small vertical tolerance for tall cabinets)
     let hit = findFacilityAtTile(engine.state.facilities, gx, gy);
     if (!hit) {
       const above = screenToGridTile(e.clientX, e.clientY + 18, rect, cameraRef.current);
@@ -278,21 +376,28 @@ export const ArcadeCanvas: React.FC<ArcadeCanvasProps> = ({
   };
 
   const recenterCamera = () => {
-    cameraRef.current = { x: 0, y: 18, zoom: 1.05 };
+    const canvas = canvasRef.current;
+    if (canvas) cameraRef.current = getDefaultCamera(canvas.clientWidth, canvas.clientHeight);
   };
 
   const activeDef = activePlacementDefId ? FACILITY_MAP[activePlacementDefId] : null;
 
+  const targetCheck = touchTarget && activePlacementDefId
+    ? engine.canPlaceFacility(activePlacementDefId, touchTarget.x, touchTarget.y, rotation, relocateFacilityUid || undefined)
+    : null;
+  const canConfirm = Boolean(targetCheck?.ok && (relocateFacilityUid || (activeDef && engine.state.cash >= activeDef.cost)));
+
   return (
-    <div className="relative w-full h-full overflow-hidden">
+    <div className="arcade-floor relative w-full h-full overflow-hidden">
       <canvas
         ref={canvasRef}
+        data-testid="arcade-floor"
+        aria-label="Arcade floor. Drag to pan, pinch to zoom, tap cabinets to inspect."
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
-        onPointerCancel={() => {
-          dragRef.current.active = false;
-        }}
+        onPointerCancel={(e) => { finishPointer(e.pointerId); }}
+        onLostPointerCapture={(e) => { finishPointer(e.pointerId); }}
         onWheel={handleWheel}
         className={`block w-full h-full touch-none ${
           activePlacementDefId ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'
@@ -301,7 +406,7 @@ export const ArcadeCanvas: React.FC<ArcadeCanvasProps> = ({
 
       {/* Active Placement Mode Bar */}
       {activeDef && (
-        <div className="pointer-events-auto absolute top-16 left-1/2 -translate-x-1/2 z-20 flex items-center gap-3 px-4 py-2 rounded-lg bg-[#141b29]/95 border border-amber-400/40 shadow-lg text-xs">
+        <div className="arcade-placement pointer-events-auto absolute top-16 left-1/2 -translate-x-1/2 z-20 flex items-center gap-3 px-4 py-2 rounded-lg bg-[#141b29]/95 border border-amber-400/40 shadow-lg text-xs">
           <div className="flex items-center gap-2">
             <span className="font-semibold text-amber-300">
               {relocateFacilityUid ? `Relocating: ${activeDef.name}` : `Placing: ${activeDef.name}`}
@@ -315,6 +420,16 @@ export const ArcadeCanvas: React.FC<ArcadeCanvasProps> = ({
               Combo: {hoverCombos.map((id) => COMBO_MAP[id]?.name).join(' + ')}
             </span>
           )}
+          <div className={'arcade-confirm ' + (touchTarget ? 'has-target' : '')}>
+            <span className="text-slate-300 text-[11px]" aria-live="polite">
+              {!touchTarget ? 'Tap a tile, then confirm' : !targetCheck?.ok ? (targetCheck?.reason || 'Choose another tile') : !canConfirm ? 'Not enough cash' : 'Ready to place'}
+            </span>
+            <button type="button" data-testid="confirm-placement" disabled={!canConfirm}
+              onClick={() => touchTarget && placeAt(touchTarget.x, touchTarget.y)}
+              className="rounded-md bg-amber-500 px-3 text-slate-950 font-bold disabled:opacity-40">
+              {relocateFacilityUid ? 'Move here' : 'Place here'}
+            </button>
+          </div>
           <div className="flex items-center gap-1.5 ml-1">
             <button
               type="button"
@@ -339,7 +454,7 @@ export const ArcadeCanvas: React.FC<ArcadeCanvasProps> = ({
       )}
 
       {/* Subtle Bottom-Right Camera Zoom Controls */}
-      <div className="pointer-events-auto absolute right-3 bottom-20 z-10 flex flex-col gap-1.5">
+      <div className="arcade-camera pointer-events-auto absolute right-3 bottom-20 z-10 flex flex-col gap-1.5">
         <button
           type="button"
           onClick={() => adjustZoom(0.18)}

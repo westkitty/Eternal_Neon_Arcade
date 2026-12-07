@@ -131,8 +131,8 @@ export const ManagementPanels: React.FC<ManagementPanelsProps> = ({
   };
 
   return (
-    <div className="pointer-events-auto fixed inset-0 z-40 flex items-center justify-center bg-black/65 backdrop-blur-xs p-3 sm:p-6">
-      <div className="w-full max-w-3xl max-h-[84vh] rounded-xl bg-[#111828] border border-white/15 shadow-2xl flex flex-col overflow-hidden">
+    <div className="arcade-management-overlay pointer-events-auto fixed inset-0 z-40 flex items-center justify-center bg-black/65 backdrop-blur-xs p-3 sm:p-6">
+      <div data-testid="management-panel" className="arcade-management w-full max-w-3xl max-h-[84vh] rounded-xl bg-[#111828] border border-white/15 shadow-2xl flex flex-col overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3.5 bg-[#161f33] border-b border-white/10 shrink-0">
           <h2 className="font-display font-bold text-base text-white">
@@ -149,7 +149,7 @@ export const ManagementPanels: React.FC<ManagementPanelsProps> = ({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-5 text-xs space-y-5">
+        <div className="arcade-management-body flex-1 overflow-y-auto p-5 text-xs space-y-5">
           {/* --- STAFF --- */}
           {panel === 'staff' && (
             <>
@@ -721,7 +721,7 @@ export const ManagementPanels: React.FC<ManagementPanelsProps> = ({
                 return (
                   <div className="space-y-4">
                     {/* Scrollable 40-Game Launcher Grid */}
-                    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-64 overflow-y-auto pr-1">
+                    <div className="arcade-library-grid grid sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-64 overflow-y-auto pr-1">
                       {filteredGames.map((g, idx) => {
                         const cab = state.facilities.find(
                           (f) => f.defId === g.facilityId && !f.broken

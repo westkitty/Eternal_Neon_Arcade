@@ -45,6 +45,7 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
     lane3: false,
   });
   const reportedOverRef = useRef(false);
+  const activeCanvasPointerRef = useRef<number | null>(null);
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const [status, setStatus] = useState<MicrogameStatus>({
@@ -88,7 +89,7 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
       lastTime = now;
 
       const game = gameRef.current;
-      if (game) {
+      if (game && !document.hidden) {
         game.update(dt, inputRef.current);
         const canvas = canvasRef.current;
         const ctx = canvas?.getContext('2d');
@@ -98,7 +99,7 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
 
         const st = game.getStatus();
         hudAccum += dt;
-        if (hudAccum >= 0.08 || st.isOver) {
+        if (hudAccum >= 0.08 || (st.isOver && !reportedOverRef.current)) {
           hudAccum = 0;
           setStatus(st);
         }
@@ -212,6 +213,9 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
     };
 
     const clearInputs = () => {
+      gameRef.current?.onPointer?.(0, 0, false);
+      activeCanvasPointerRef.current = null;
+      swipeStartRef.current = null;
       inputRef.current = {
         left: false,
         right: false,
@@ -228,12 +232,15 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', clearInputs);
+    const onVisibility = () => { if (document.hidden) clearInputs(); };
+    document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
       window.cancelAnimationFrame(rafId);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', clearInputs);
+      document.removeEventListener('visibilitychange', onVisibility);
       clearInputs();
       gameRef.current = null;
       engine.setModalPaused(false);
@@ -253,6 +260,7 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
   const holdKey = (key: keyof MicrogameInputState, action?: MicrogameAction) => ({
     onPointerDown: (e: React.PointerEvent) => {
       e.preventDefault();
+      e.currentTarget.setPointerCapture(e.pointerId);
       inputRef.current[key] = true;
       if (action) gameRef.current?.onAction(action);
     },
@@ -260,7 +268,7 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
       e.preventDefault();
       inputRef.current[key] = false;
     },
-    onPointerLeave: () => {
+    onLostPointerCapture: () => {
       inputRef.current[key] = false;
     },
     onPointerCancel: () => {
@@ -269,10 +277,20 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
   });
 
   const handleCanvasPointer = (e: React.PointerEvent<HTMLCanvasElement>, isDown: boolean) => {
+    if (e.type === 'pointerdown') {
+      if (activeCanvasPointerRef.current !== null) return;
+      activeCanvasPointerRef.current = e.pointerId;
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } else if (activeCanvasPointerRef.current !== e.pointerId &&
+      !(activeCanvasPointerRef.current === null && e.pointerType === 'mouse' && e.type === 'pointermove')) {
+      return;
+    }
+    const ending = e.type === 'pointerup' || e.type === 'pointercancel' || e.type === 'lostpointercapture';
+    if (ending) activeCanvasPointerRef.current = null;
     const rect = e.currentTarget.getBoundingClientRect();
     const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
     const ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-    gameRef.current?.onPointer?.(nx, ny, isDown);
+    gameRef.current?.onPointer?.(nx, ny, ending ? false : isDown);
 
     if (e.type === 'pointerdown') {
       gameRef.current?.onClick?.(nx, ny, e.button === 2);
@@ -293,17 +311,17 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
           }
           swipeStartRef.current = { x: e.clientX, y: e.clientY };
         }
-      } else if (e.type === 'pointerup' || e.type === 'pointercancel') {
+      } else if (ending) {
         swipeStartRef.current = null;
       }
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5">
-      <div className="w-full max-w-[680px] rounded-xl bg-[#101625] border border-white/15 shadow-2xl overflow-hidden flex flex-col max-h-[96vh]">
+    <div className="arcade-game-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-5">
+      <div data-testid="minigame-shell" className="arcade-game-shell w-full max-w-[680px] rounded-xl bg-[#101625] border border-white/15 shadow-2xl overflow-hidden flex flex-col max-h-[96vh]">
         {/* Cabinet Marquee Header */}
-        <div className="flex items-center justify-between px-4 py-2.5 bg-[#161f33] border-b border-white/10">
+        <div className="arcade-game-header flex items-center justify-between px-4 py-2.5 bg-[#161f33] border-b border-white/10">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h2 className="font-display font-bold text-base sm:text-lg text-white truncate">
@@ -314,7 +332,8 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
                 <span className="text-xs font-semibold text-amber-300">· {tournamentName}</span>
               )}
             </div>
-            <p className="text-[11px] text-slate-400 truncate">{meta.controlsDesktop}</p>
+            <p className="arcade-desktop-instructions text-[11px] text-slate-400 truncate">{meta.controlsDesktop}</p>
+            <p className="arcade-touch-instructions text-[11px] text-slate-300">{meta.controlsTouch}</p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button
@@ -337,7 +356,7 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
         </div>
 
         {/* Live Score Bar */}
-        <div className="flex items-center justify-between px-4 py-1.5 bg-[#0b101d] border-b border-white/10 text-xs font-mono-num">
+        <div className="arcade-game-score flex items-center justify-between px-4 py-1.5 bg-[#0b101d] border-b border-white/10 text-xs font-mono-num">
           <div className="flex items-center gap-4">
             <span className="text-amber-300 font-bold">
               SCORE {status.score.toLocaleString()}
@@ -350,9 +369,10 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
         </div>
 
         {/* Game Screen */}
-        <div className="relative bg-black flex items-center justify-center p-2">
+        <div className="arcade-game-screen relative bg-black flex items-center justify-center p-2">
           <canvas
             ref={canvasRef}
+            data-testid="minigame-canvas"
             width={GAME_W}
             height={GAME_H}
             onContextMenu={(e) => e.preventDefault()}
@@ -360,17 +380,18 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
             onPointerMove={(e) =>
               handleCanvasPointer(
                 e,
-                e.buttons > 0 || (scheme === 'paddle' && e.pointerType === 'mouse')
+                activeCanvasPointerRef.current === e.pointerId || e.buttons > 0 || (scheme === 'paddle' && e.pointerType === 'mouse')
               )
             }
             onPointerUp={(e) => handleCanvasPointer(e, false)}
             onPointerCancel={(e) => handleCanvasPointer(e, false)}
+            onLostPointerCapture={(e) => handleCanvasPointer(e, false)}
             className="w-full max-w-[580px] aspect-[4/3] rounded-md border border-white/10 touch-none pixelated cursor-crosshair"
           />
 
           {/* Game Over / Tournament Result Overlay */}
           {status.isOver && (
-            <div className="absolute inset-2 flex items-center justify-center bg-[#090d16]/88 rounded-md p-4">
+            <div className="arcade-result-overlay absolute inset-2 flex items-center justify-center bg-[#090d16]/88 rounded-md p-4">
               <div className="w-full max-w-sm rounded-xl bg-[#141c2e] border border-white/15 p-5 text-center space-y-3 shadow-xl">
                 <div className="text-xs font-semibold tracking-wider text-amber-400">
                   {rewardInfo?.tournamentResult ? 'TOURNAMENT COMPLETE' : 'GAME OVER'}
@@ -441,7 +462,7 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
         </div>
 
         {/* Dedicated Touch & Quick Controls tailored to all 10 ControlSchemes */}
-        <div className="px-4 py-3 bg-[#141c2e] border-t border-white/10">
+        <div data-testid="minigame-controls" className="arcade-game-controls px-4 py-3 bg-[#141c2e] border-t border-white/10">
           {scheme === 'lanes4' && (
             <div className="grid grid-cols-4 gap-2">
               {(['D', 'F', 'J', 'K'] as const).map((label, idx) => {
@@ -699,7 +720,7 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
 
           {scheme === 'pointer' && (
             <div className="flex items-center justify-between gap-3">
-              <p className="text-xs text-slate-300 truncate">{meta.controlsTouch}</p>
+              <p className="text-xs text-slate-300">{meta.controlsTouch}</p>
               {minigameId === 'mine_sweep' && (
                 <button
                   type="button"

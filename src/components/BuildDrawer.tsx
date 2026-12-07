@@ -34,7 +34,7 @@ export const BuildDrawer: React.FC<BuildDrawerProps> = ({
   );
 
   return (
-    <aside className="pointer-events-auto fixed left-3 top-16 bottom-16 z-20 w-[calc(100vw-24px)] sm:w-[370px] rounded-xl bg-[#111828]/96 border border-white/15 shadow-2xl flex flex-col overflow-hidden backdrop-blur-md">
+    <aside data-testid="build-drawer" className="arcade-build-drawer pointer-events-auto fixed left-3 top-16 bottom-16 z-20 w-[calc(100vw-24px)] sm:w-[370px] rounded-xl bg-[#111828]/96 border border-white/15 shadow-2xl flex flex-col overflow-hidden backdrop-blur-md">
       <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
         <div>
           <h2 className="font-display font-bold text-sm text-white">Construction Catalog</h2>

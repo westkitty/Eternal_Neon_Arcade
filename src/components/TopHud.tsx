@@ -84,9 +84,9 @@ export const TopHud: React.FC<TopHudProps> = ({
   return (
     <>
       {/* Top Single-Row Status Bar */}
-      <header className="pointer-events-auto fixed top-0 left-0 right-0 z-30 h-13 px-3 sm:px-4 bg-[#0d1322]/92 backdrop-blur-md border-b border-white/10 flex items-center justify-between gap-3">
+      <header className="arcade-hud pointer-events-auto fixed top-0 left-0 right-0 z-30 h-13 px-3 sm:px-4 bg-[#0d1322]/92 backdrop-blur-md border-b border-white/10 flex items-center justify-between gap-3">
         {/* Left: Cash, Reputation & Tier */}
-        <div className="flex items-center gap-3 sm:gap-5 min-w-0">
+        <div className="arcade-hud-left flex items-center gap-3 sm:gap-5 min-w-0">
           <div className="flex items-baseline gap-1.5 shrink-0">
             <span className="text-[11px] text-slate-400">Cash</span>
             <span
@@ -98,7 +98,12 @@ export const TopHud: React.FC<TopHudProps> = ({
             </span>
           </div>
 
-          <div className="hidden md:flex items-baseline gap-1.5 min-w-0">
+          <div className="arcade-hud-compact text-[11px] text-slate-300">
+            <span>Rep {state.reputation}{nextTier ? '/' + nextTier.repRequired : ''}</span>
+            <span>Guests {state.customers.length} · Mood {state.satisfaction}%</span>
+            {brokenCount > 0 && <span className="text-rose-400">{brokenCount} broken</span>}
+          </div>
+          <div className="arcade-hud-tier hidden md:flex items-baseline gap-1.5 min-w-0">
             <span className="text-xs font-semibold text-white truncate">{tierDef.name}</span>
             <span className="text-[11px] text-slate-400 font-mono-num shrink-0">
               · {state.reputation}
@@ -106,7 +111,7 @@ export const TopHud: React.FC<TopHudProps> = ({
             </span>
           </div>
 
-          <div className="hidden lg:flex items-center gap-3 text-xs text-slate-300 font-mono-num shrink-0">
+          <div className="arcade-hud-detail hidden lg:flex items-center gap-3 text-xs text-slate-300 font-mono-num shrink-0">
             <span>
               Guests {state.customers.length}
             </span>
@@ -126,8 +131,8 @@ export const TopHud: React.FC<TopHudProps> = ({
         </div>
 
         {/* Center/Right: Day, Time, Speed & Audio Mute */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          <div className="text-right font-mono-num leading-tight">
+        <div className="arcade-hud-right flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="arcade-day text-right font-mono-num leading-tight">
             <div className="text-xs font-semibold text-white">
               Day {state.day} · {formatTimeOfDay(state.timeOfDay)}
             </div>
@@ -138,7 +143,7 @@ export const TopHud: React.FC<TopHudProps> = ({
           </div>
 
           {/* Speed Segmented Control */}
-          <div className="flex items-center bg-[#182236] rounded-lg p-0.5 border border-white/10">
+          <div className="arcade-speed flex items-center bg-[#182236] rounded-lg p-0.5 border border-white/10">
             {([0, 1, 2, 3] as const).map((spd) => {
               const active = state.speed === spd;
               return (
@@ -146,7 +151,7 @@ export const TopHud: React.FC<TopHudProps> = ({
                   key={spd}
                   type="button"
                   onClick={() => onSetSpeed(spd)}
-                  aria-label={spd === 0 ? 'Pause simulation' : `Speed ${spd}x`}
+                  aria-pressed={active} aria-label={spd === 0 ? 'Pause simulation' : `Speed ${spd}x`}
                   className={`h-8 px-2 rounded-md text-xs font-mono-num font-semibold flex items-center justify-center transition-colors whitespace-nowrap ${
                     active
                       ? 'bg-amber-500 text-slate-950'
@@ -183,16 +188,16 @@ export const TopHud: React.FC<TopHudProps> = ({
       {/* Bottom Action Dock */}
       <nav
         aria-label="Arcade management menu"
-        className="pointer-events-auto fixed bottom-0 left-0 right-0 z-30 bg-[#0d1322]/94 backdrop-blur-md border-t border-white/10 px-2 py-1.5"
+        className="arcade-dock pointer-events-auto fixed bottom-0 left-0 right-0 z-30 bg-[#0d1322]/94 backdrop-blur-md border-t border-white/10 px-2 py-1.5"
       >
-        <div className="max-w-5xl mx-auto flex items-center justify-start sm:justify-center gap-1 overflow-x-auto">
+        <div className="arcade-dock-items max-w-5xl mx-auto flex items-center justify-start sm:justify-center gap-1 overflow-x-auto">
           {dockItems.map((item) => {
             const isOpen = activePanel === item.id;
             return (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => onSelectPanel(isOpen ? null : item.id)}
+                aria-pressed={isOpen} onClick={() => onSelectPanel(isOpen ? null : item.id)}
                 className={`relative shrink-0 h-11 px-3 rounded-lg flex items-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                   isOpen
                     ? 'bg-amber-500 text-slate-950 font-semibold'

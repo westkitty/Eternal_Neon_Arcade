@@ -38,7 +38,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   const refund = Math.round(def.cost * 0.6 + (facility.level - 1) * 40);
 
   return (
-    <aside className="pointer-events-auto fixed right-3 top-16 z-20 w-[calc(100vw-24px)] sm:w-[330px] max-h-[calc(100vh-136px)] rounded-xl bg-[#111828]/96 border border-white/15 shadow-2xl flex flex-col overflow-hidden backdrop-blur-md">
+    <aside className="arcade-inspector pointer-events-auto fixed right-3 top-16 z-20 w-[calc(100vw-24px)] sm:w-[330px] max-h-[calc(100vh-136px)] rounded-xl bg-[#111828]/96 border border-white/15 shadow-2xl flex flex-col overflow-hidden backdrop-blur-md">
       <div className="flex items-start justify-between gap-3 px-4 py-3 border-b border-white/10">
         <div className="flex items-center gap-3 min-w-0">
           <FacilityThumb def={def} golden={facility.goldenSkin} size={48} />

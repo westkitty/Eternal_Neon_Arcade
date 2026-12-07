@@ -69,7 +69,15 @@ export default function App() {
     const id = window.setInterval(() => {
       saveAutosave(engine.state);
     }, 45000);
-    return () => window.clearInterval(id);
+    const saveNow = () => saveAutosave(engine.state);
+    const onVisibility = () => { if (document.hidden) saveNow(); };
+    window.addEventListener('pagehide', saveNow);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('pagehide', saveNow);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [screen, engine]);
 
   const handleStartNew = (name: string) => {
@@ -152,7 +160,7 @@ export default function App() {
     activePanel !== null && activePanel !== 'build';
 
   return (
-    <div className="relative w-full h-full overflow-hidden bg-[#0b0f19]">
+    <div className="arcade-app relative w-full h-full overflow-hidden bg-[#0b0f19]">
       {/* 24x24 Isometric Arcade Canvas */}
       <ArcadeCanvas
         engine={engine}
@@ -216,6 +224,7 @@ export default function App() {
             setBuildDefId(defId);
             setRelocateUid(null);
             setRotation(0);
+            if (window.matchMedia('(max-width: 767px), (pointer: coarse) and (max-width: 1024px)').matches) setActivePanel(null);
           }}
           onClose={() => {
             setActivePanel(null);
@@ -242,7 +251,7 @@ export default function App() {
       )}
 
       {/* Guided First-5-Minutes Tutorial Card */}
-      {activePanel === null && !buildDefId && !relocateUid && !minigameSession && (
+      {activePanel === null && !selectedFacility && !buildDefId && !relocateUid && !minigameSession && (
         <TutorialOverlay
           state={state}
           onOpenBuild={() => setActivePanel('build')}
@@ -286,7 +295,7 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-lg bg-[#161f33]/96 border border-amber-400/40 text-xs font-medium text-amber-200 shadow-lg"
+          className="arcade-toast pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-lg bg-[#161f33]/96 border border-amber-400/40 text-xs font-medium text-amber-200 shadow-lg"
         >
           {toast}
         </div>

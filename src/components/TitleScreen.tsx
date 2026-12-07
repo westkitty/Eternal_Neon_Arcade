@@ -27,6 +27,9 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   useEffect(() => {
     let rafId = 0;
     const start = performance.now();
+    let lastDraw = -Infinity;
+    const compact = window.matchMedia('(pointer: coarse), (max-width: 767px)');
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     const showcaseDefs = [
       FACILITIES.find((f) => f.id === 'star_vanguard')!,
       FACILITIES.find((f) => f.id === 'neon_breaker')!,
@@ -37,7 +40,12 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
     ].filter(Boolean);
 
     const draw = (now: number) => {
-      const t = (now - start) / 1000;
+      if (document.hidden || (compact.matches && now - lastDraw < 30)) {
+        rafId = window.requestAnimationFrame(draw);
+        return;
+      }
+      lastDraw = now;
+      const t = reduced.matches ? 0 : (now - start) / 1000;
       const canvas = canvasRef.current;
       if (canvas) {
         const w = canvas.clientWidth || window.innerWidth;
@@ -116,10 +124,10 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   };
 
   return (
-    <div className="relative w-full h-full flex items-center justify-center overflow-hidden p-4">
+    <div className="arcade-title relative w-full h-full flex items-center justify-center overflow-hidden p-4">
       <canvas ref={canvasRef} className="absolute inset-0 w-full h-full block" />
 
-      <div className="relative z-10 w-full max-w-md rounded-2xl bg-[#0e1424]/92 border border-white/15 p-6 sm:p-8 shadow-2xl backdrop-blur-md">
+      <div className="arcade-title-card relative z-10 w-full max-w-md rounded-2xl bg-[#0e1424]/92 border border-white/15 p-6 sm:p-8 shadow-2xl backdrop-blur-md">
         <div className="text-center space-y-2 mb-6">
           <p className="text-xs font-medium tracking-widest text-amber-400">
             Isometric Arcade Management · 40 Playable Microgames

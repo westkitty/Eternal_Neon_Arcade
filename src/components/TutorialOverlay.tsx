@@ -47,7 +47,7 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
   const step = STEPS[state.tutorialStep];
 
   return (
-    <div className="pointer-events-auto fixed left-3 bottom-16 z-10 w-[calc(100vw-24px)] max-w-xs rounded-xl bg-[#111828]/94 border border-amber-400/35 p-3.5 shadow-xl backdrop-blur-md">
+    <div className="arcade-tutorial pointer-events-auto fixed left-3 bottom-16 z-10 w-[calc(100vw-24px)] max-w-xs rounded-xl bg-[#111828]/94 border border-amber-400/35 p-3.5 shadow-xl backdrop-blur-md">
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-1.5 text-amber-300 font-semibold text-xs">
           <Compass className="w-3.5 h-3.5 shrink-0" />
