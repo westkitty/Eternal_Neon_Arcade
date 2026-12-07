@@ -85,7 +85,7 @@ export const ManagementPanels: React.FC<ManagementPanelsProps> = ({
     finances: 'Finances & Admission',
     tournaments: 'Tournament Calendar',
     collection: 'Combos & Cabinet Collection',
-    highscores: '40-Game Library & High Scores',
+    highscores: MINIGAME_LIST.length + '-Game Library & High Scores',
     achievements: 'Objectives, Achievements & Tiers',
     notifications: 'Arcade Activity Log',
     settings: 'Saves, Audio & Settings',
@@ -658,7 +658,7 @@ export const ManagementPanels: React.FC<ManagementPanelsProps> = ({
             </>
           )}
 
-          {/* --- 40-GAME LIBRARY & HIGH SCORES --- */}
+          {/* --- CABINET LIBRARY & HIGH SCORES --- */}
           {panel === 'highscores' && (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -694,7 +694,7 @@ export const ManagementPanels: React.FC<ManagementPanelsProps> = ({
                     type="text"
                     value={scoreSearch}
                     onChange={(e) => setScoreSearch(e.target.value)}
-                    placeholder="Filter 40 games..."
+                    placeholder={"Filter " + MINIGAME_LIST.length + " games..."}
                     className="w-full h-9 pl-8 pr-3 rounded-lg bg-[#0d1424] border border-white/10 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400"
                   />
                 </div>
@@ -720,7 +720,7 @@ export const ManagementPanels: React.FC<ManagementPanelsProps> = ({
 
                 return (
                   <div className="space-y-4">
-                    {/* Scrollable 40-Game Launcher Grid */}
+                    {/* Scrollable Cabinet Launcher Grid */}
                     <div className="arcade-library-grid grid sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-64 overflow-y-auto pr-1">
                       {filteredGames.map((g, idx) => {
                         const cab = state.facilities.find(

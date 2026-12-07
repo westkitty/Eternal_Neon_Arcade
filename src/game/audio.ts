@@ -84,6 +84,13 @@ class ArcadeAudioEngine {
   private ambienceNoiseNode: AudioBufferSourceNode | null = null;
   private stepIndex = 0;
   private isMinigameMutedMusic = false;
+  private probeDepth = 0;
+
+  // Synchronous, scoped test suppression: never persists or changes audio preferences.
+  public silentProbe<T>(fn: () => T): T {
+    this.probeDepth++;
+    try { return fn(); } finally { this.probeDepth--; }
+  }
 
   constructor() {
     this.settings = this.loadSettings();
@@ -329,6 +336,7 @@ class ArcadeAudioEngine {
   }
 
   public playBeatNote(lane: number): void {
+    if (this.probeDepth) return;
     this.unlock();
     if (!this.ctx || !this.sfxGain || this.settings.muted) return;
     const laneFreqs = [261.63, 329.63, 392.0, 523.25];
@@ -337,6 +345,7 @@ class ArcadeAudioEngine {
   }
 
   public playSfx(name: SfxName): void {
+    if (this.probeDepth) return;
     this.unlock();
     if (!this.ctx || !this.sfxGain || this.settings.muted || this.settings.sfx <= 0.01) return;
     if (this.ctx.state !== 'running') return;

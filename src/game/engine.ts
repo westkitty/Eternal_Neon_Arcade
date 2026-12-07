@@ -337,7 +337,7 @@ export class ArcadeSimulationEngine {
       todayFinance: raw.todayFinance || emptyFinance(raw.day || 1),
       notifications: Array.isArray(raw.notifications) ? raw.notifications.slice(0, 30) : base.notifications,
     };
-    // Ensure all 40 minigame high-score tables exist on migrated saves
+    // Ensure every registered minigame has a high-score table on migrated saves
     for (const mgId of ALL_MINIGAME_IDS) {
       if (!Array.isArray(merged.highScores[mgId])) {
         merged.highScores[mgId] = [...(base.highScores[mgId] || [])];

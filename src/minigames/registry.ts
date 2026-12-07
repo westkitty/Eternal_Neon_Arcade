@@ -50,6 +50,7 @@ import {
   NeonBowlingGame,
 } from './packSports';
 import { MicrogameEngine } from './types';
+import { SkylineStackerGame, WarehouseWizardGame, MoonCourierGame, MeteorSalvageGame, GardenGuardiansGame, SunsetFishingGame, PocketPuttGame } from './packPlatinum';
 
 export function createMicrogameInstance(id: MinigameId): MicrogameEngine {
   switch (id) {
@@ -144,5 +145,19 @@ export function createMicrogameInstance(id: MinigameId): MicrogameEngine {
       return new FishingReelGame();
     case 'vr_holo_slice':
       return new VrHoloSliceGame();
+    case 'skyline_stacker':
+      return new SkylineStackerGame();
+    case 'warehouse_wizard':
+      return new WarehouseWizardGame();
+    case 'moon_courier':
+      return new MoonCourierGame();
+    case 'meteor_salvage':
+      return new MeteorSalvageGame();
+    case 'garden_guardians':
+      return new GardenGuardiansGame();
+    case 'sunset_fishing':
+      return new SunsetFishingGame();
+    case 'pocket_putt':
+      return new PocketPuttGame();
   }
 }

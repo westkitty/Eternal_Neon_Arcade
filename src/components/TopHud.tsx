@@ -1,5 +1,6 @@
 import React from 'react';
-import { REPUTATION_TIERS } from '../game/catalog';
+import { REPUTATION_TIERS, MINIGAME_LIST } from '../game/catalog';
+import { SecretSparkle } from './SecretSparkle';
 import { formatTimeOfDay } from '../game/engine';
 import { getDayNightLighting } from '../game/renderer';
 import { GameState } from '../game/types';
@@ -42,6 +43,7 @@ interface TopHudProps {
   muted: boolean;
   onToggleMute: () => void;
   claimableObjectives: number;
+  onOpenDev: () => void;
 }
 
 export const TopHud: React.FC<TopHudProps> = ({
@@ -52,6 +54,7 @@ export const TopHud: React.FC<TopHudProps> = ({
   muted,
   onToggleMute,
   claimableObjectives,
+  onOpenDev,
 }) => {
   const tierDef = REPUTATION_TIERS[Math.min(state.tier, REPUTATION_TIERS.length - 1)];
   const nextTier = REPUTATION_TIERS[state.tier + 1];
@@ -70,7 +73,7 @@ export const TopHud: React.FC<TopHudProps> = ({
     { id: 'tournaments', label: 'Events', icon: <Trophy className="w-4 h-4" /> },
     { id: 'finances', label: 'Finances', icon: <DollarSign className="w-4 h-4" /> },
     { id: 'collection', label: 'Combos', icon: <BookOpen className="w-4 h-4" /> },
-    { id: 'highscores', label: '40 Games', icon: <Gamepad2 className="w-4 h-4" /> },
+    { id: 'highscores', label: MINIGAME_LIST.length + ' Games', icon: <Gamepad2 className="w-4 h-4" /> },
     {
       id: 'achievements',
       label: 'Goals',
@@ -193,7 +196,7 @@ export const TopHud: React.FC<TopHudProps> = ({
         <div className="arcade-dock-items max-w-5xl mx-auto flex items-center justify-start sm:justify-center gap-1 overflow-x-auto">
           {dockItems.map((item) => {
             const isOpen = activePanel === item.id;
-            return (
+            const control = (
               <button
                 key={item.id}
                 type="button"
@@ -213,6 +216,9 @@ export const TopHud: React.FC<TopHudProps> = ({
                 ) : null}
               </button>
             );
+            return item.id === 'highscores' ? (
+              <div key={item.id} className="arcade-library-slot">{control}<SecretSparkle onUnlock={onOpenDev} /></div>
+            ) : control;
           })}
         </div>
       </nav>

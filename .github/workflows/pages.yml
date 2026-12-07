@@ -28,7 +28,9 @@ jobs:
       - name: Build static site
         run: npm run build -- --base=./
       - name: Verify isometric transforms and cabinet feedback
-        run: npx --no-install tsx scripts/arcade-regression.ts
+        run: |
+          npx --no-install tsx scripts/arcade-regression.ts
+          npx --no-install tsx scripts/platinum-regression.ts
       - name: Install browser smoke-test tooling
         run: |
           npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.56.1

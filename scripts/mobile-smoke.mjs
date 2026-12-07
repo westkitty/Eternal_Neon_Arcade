@@ -21,7 +21,7 @@ try {
     await page.getByRole('button',{name:'Pause simulation'}).tap();
     await page.getByRole('button',{name:'Dismiss guide'}).tap();
     const nav = page.getByRole('navigation',{name:'Arcade management menu'});
-    assert.equal(await nav.getByRole('button').count(), 10);
+    assert.equal(await nav.getByRole('button').count(), 11);
     for (const item of await nav.getByRole('button').all()) await inside(item, viewport, 'dock action');
     const floor = page.getByTestId('arcade-floor');
     const floorBox = await inside(floor, viewport, 'floor');
@@ -75,8 +75,8 @@ try {
     assert.equal(await floor.getAttribute('data-heading'),'N');
     // Exercise a shooter and rhythm game with the real touch controls.
     for (const query of ['Star Vanguard','Beat Pulse']) {
-      await nav.getByRole('button',{name:'40 Games',exact:true}).tap();
-      await page.getByPlaceholder('Filter 40 games...').fill(query);
+      await nav.getByRole('button',{name:'47 Games',exact:true}).tap();
+      await page.getByPlaceholder('Filter 47 games...').fill(query);
       await page.getByTestId('management-panel').getByRole('button',{name:'Play',exact:true}).first().tap();
       const canvas = page.getByTestId('minigame-canvas');
       const box = await inside(canvas,viewport,query+' canvas');
@@ -92,6 +92,31 @@ try {
       await page.getByRole('button',{name:'Exit',exact:true}).tap();
       assert.equal(await page.getByTestId('minigame-shell').count(),0,'exit restores floor');
     }
+    // The five-tap shortcut is separate from the ordinary library.
+    const sparkle=nav.getByTestId('cabinet-sparkle');
+    for(let n=0;n<4;n++)await sparkle.tap();
+    assert.equal(await page.getByTestId('dev-menu').count(),0);
+    await sparkle.tap();
+    const dev=page.getByTestId('dev-menu');
+    await dev.waitFor();
+    assert.equal(await dev.getByTestId('dev-cabinet').count(),47);
+    await page.getByRole('textbox',{name:'Search test cabinets'}).fill('Meteor Salvage');
+    assert.equal(await dev.getByTestId('dev-cabinet').count(),1);
+    // Locked tier-2 cabinet launches at tier zero without changing cash or purchases.
+    await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide')));
+    const devBefore=await page.evaluate(()=>localStorage.getItem('eternal_arcade_autosave_v1'));
+    await dev.getByRole('button',{name:'Test Meteor Salvage'}).tap();
+    await page.getByTestId('test-mode-indicator').waitFor();
+    const importedCanvas=page.getByTestId('minigame-canvas');
+    await inside(importedCanvas,viewport,'imported game canvas');
+    await page.getByRole('button',{name:'Thrust',exact:true}).tap();
+    await page.getByRole('button',{name:'Restart',exact:true}).tap();
+    await page.getByRole('button',{name:'Exit',exact:true}).tap();
+    await page.getByTestId('dev-menu').waitFor();
+    await page.getByRole('button',{name:'Close development menu'}).tap();
+    await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide')));
+    assert.equal(await page.evaluate(()=>localStorage.getItem('eternal_arcade_autosave_v1')),devBefore,'dev test changed paused campaign');
+    console.log('PASS five-tap mobile development menu and locked cabinet launch');
     await page.reload();
     await page.getByRole('button',{name:'Continue Saved Arcade'}).tap();
     assert.equal(await floor.count(),1);
@@ -101,6 +126,29 @@ try {
   }
   const page = await browser.newPage({viewport:{width:1280,height:800}});
   await page.goto(url);
+  // Original title-screen sparkle also opens the development menu with no campaign.
+  const titleSparkle=page.getByTestId('cabinet-sparkle');
+  const titleBefore=await page.evaluate(()=>localStorage.getItem('eternal_arcade_autosave_v1'));
+  for(let n=0;n<4;n++)await titleSparkle.click();
+  assert.equal(await page.getByTestId('dev-menu').count(),0);
+  await titleSparkle.click();
+  const dev=page.getByTestId('dev-menu');
+  await dev.waitFor();
+  assert.equal(await dev.getByTestId('dev-cabinet').count(),47);
+  await dev.getByRole('button',{name:'Run all cabinet smoke tests'}).click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="dev-test-summary"]')?.textContent?.startsWith('47/47'),null,{timeout:45000});
+  const summary=await page.getByTestId('dev-test-summary').innerText();
+  console.log('CABINET PROBE '+summary);
+  if(!summary.includes('47 passed · 0 failed'))console.log(await dev.innerText());
+  assert(summary.includes('47 passed · 0 failed'),summary);
+  await dev.getByRole('button',{name:'Test Neon Viper',exact:true}).click();
+  await page.getByTestId('test-mode-indicator').waitFor();
+  await page.getByText('GAME OVER',{exact:true}).waitFor({timeout:10000});
+  assert.equal(await page.evaluate(()=>localStorage.getItem('eternal_arcade_autosave_v1')),titleBefore,'title test saved campaign data');
+  await page.getByRole('button',{name:'Exit',exact:true}).first().click();
+  await dev.waitFor();
+  await page.getByRole('button',{name:'Close development menu'}).click();
+  console.log('PASS title five-tap menu, complete 47-engine smoke suite, isolated game-over and return');
   await page.getByRole('button',{name:'Start New Arcade'}).click();
   if(await page.evaluate(()=>document.fullscreenEnabled)){
     await page.getByRole('button',{name:'Enter fullscreen',exact:true}).click();

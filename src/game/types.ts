@@ -38,7 +38,14 @@ export type MinigameId =
   | 'tank_duel'
   | 'sub_hunter'
   | 'fishing_reel'
-  | 'vr_holo_slice';
+  | 'vr_holo_slice'
+  | 'skyline_stacker'
+  | 'warehouse_wizard'
+  | 'moon_courier'
+  | 'meteor_salvage'
+  | 'garden_guardians'
+  | 'sunset_fishing'
+  | 'pocket_putt';
 
 export type ControlScheme =
   | 'arrows_fire'

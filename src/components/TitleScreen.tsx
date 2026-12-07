@@ -1,21 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { FACILITIES } from '../game/catalog';
+import { FACILITIES, MINIGAME_LIST } from '../game/catalog';
 import { drawFacilitySprite } from '../game/sprites';
 import { hasAutosave, parseImportedState } from '../game/storage';
 import { GameState } from '../game/types';
-import { Play, FolderOpen, Upload, Sparkles } from 'lucide-react';
+import { Play, FolderOpen, Upload } from 'lucide-react';
+import { SecretSparkle } from './SecretSparkle';
 import { FullscreenButton } from './FullscreenButton';
 
 interface TitleScreenProps {
   onNewGame: (arcadeName: string) => void;
   onContinue: () => void;
   onImport: (state: GameState) => void;
+  onOpenDev: () => void;
 }
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
   onNewGame,
   onContinue,
   onImport,
+  onOpenDev,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [arcadeName, setArcadeName] = useState('The Eternal Arcade');
@@ -132,7 +135,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       <div className="arcade-title-card relative z-10 w-full max-w-md rounded-2xl bg-[#0e1424]/92 border border-white/15 p-6 sm:p-8 shadow-2xl backdrop-blur-md">
         <div className="text-center space-y-2 mb-6">
           <p className="text-xs font-medium tracking-widest text-amber-400">
-            Isometric Arcade Management · 40 Playable Microgames
+            Isometric Arcade Management · {MINIGAME_LIST.length} Playable Microgames
           </p>
           <h1 className="font-display font-extrabold text-3xl sm:text-4xl tracking-tight text-white [text-wrap:balance]">
             The Eternal Arcade
@@ -191,8 +194,8 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             </button>
 
             <div className="pt-3 border-t border-white/10 flex items-center justify-center gap-2 text-[11px] text-slate-400">
-              <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-              <span>40 Playable Games · {FACILITIES.length} Facilities · 5 Tiers · 100% Offline</span>
+              <SecretSparkle onUnlock={onOpenDev} />
+              <span>{MINIGAME_LIST.length} Playable Games · {FACILITIES.length} Facilities · 5 Tiers · 100% Offline</span>
             </div>
           </div>
         ) : (

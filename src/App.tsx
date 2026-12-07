@@ -5,6 +5,7 @@ import { InspectorPanel } from './components/InspectorPanel';
 import { ManagementPanels } from './components/ManagementPanels';
 import { MinigameModal } from './components/MinigameModal';
 import { TitleScreen } from './components/TitleScreen';
+import { DevMenu } from './components/DevMenu';
 import { ActivePanel, TopHud } from './components/TopHud';
 import { TutorialOverlay } from './components/TutorialOverlay';
 import { audioEngine } from './game/audio';
@@ -17,6 +18,7 @@ interface ActiveMinigameSession {
   facilityUid?: string;
   tournamentId?: string;
   tournamentName?: string;
+  testMode?: boolean;
 }
 
 export default function App() {
@@ -33,6 +35,7 @@ export default function App() {
   const [buildDefId, setBuildDefId] = useState<string | null>(null);
   const [relocateUid, setRelocateUid] = useState<string | null>(null);
   const [rotation, setRotation] = useState<0 | 1>(0);
+  const [devOpen, setDevOpen] = useState(false);
   const [minigameSession, setMinigameSession] = useState<ActiveMinigameSession | null>(null);
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(() => audioEngine.getSettings());
   const [toast, setToast] = useState<string | null>(null);
@@ -130,6 +133,24 @@ export default function App() {
     []
   );
 
+  const openDevMenu = useCallback(() => {
+    setActivePanel(null);
+    setSelectedFacilityUid(null);
+    setBuildDefId(null);
+    setRelocateUid(null);
+    setDevOpen(true);
+  }, []);
+  const closeDevMenu = useCallback(() => {
+    setDevOpen(false);
+    engine.setModalPaused(false);
+  }, [engine]);
+  const launchTest = useCallback((minigameId: MinigameId) => {
+    setMinigameSession({ minigameId, testMode: true });
+  }, []);
+  useEffect(() => {
+    if (devOpen) engine.setModalPaused(true);
+  }, [devOpen, minigameSession, engine]);
+
   const handleExitMinigame = useCallback(() => {
     setMinigameSession(null);
   }, []);
@@ -146,13 +167,35 @@ export default function App() {
       .filter((o) => !o.completed && o.progress >= o.target).length;
   }, [engine, state.facilities.length, state.discoveredCombos.length, state.staff.length, state.reputation, state.tournamentHistory.length, state.claimedObjectives.length]);
 
+  const developmentMenu = devOpen && !minigameSession ? (
+    <DevMenu onClose={closeDevMenu} onLaunch={launchTest} />
+  ) : null;
+  const currentGame = minigameSession ? (
+    <MinigameModal
+      key={minigameSession.minigameId}
+      minigameId={minigameSession.minigameId}
+      facilityUid={minigameSession.facilityUid}
+      tournamentId={minigameSession.tournamentId}
+      tournamentName={minigameSession.tournamentName}
+      testMode={minigameSession.testMode}
+      returnAudioMode={screen === 'title' ? 'silent' : 'floor'}
+      engine={engine}
+      onExit={handleExitMinigame}
+    />
+  ) : null;
+
   if (screen === 'title') {
     return (
-      <TitleScreen
-        onNewGame={handleStartNew}
-        onContinue={handleContinue}
-        onImport={handleImportTitle}
-      />
+      <>
+        <TitleScreen
+          onNewGame={handleStartNew}
+          onContinue={handleContinue}
+          onImport={handleImportTitle}
+          onOpenDev={openDevMenu}
+        />
+        {developmentMenu}
+        {currentGame}
+      </>
     );
   }
 
@@ -187,7 +230,7 @@ export default function App() {
             showToast('Facility relocated.');
           }
         }}
-        inputDisabled={Boolean(minigameSession) || isModalPanelOpen}
+        inputDisabled={Boolean(minigameSession) || isModalPanelOpen || devOpen}
       />
 
       {/* Top HUD Bar & Bottom Dock */}
@@ -212,6 +255,7 @@ export default function App() {
         muted={audioSettings.muted}
         onToggleMute={() => handleUpdateAudio({ muted: !audioSettings.muted })}
         claimableObjectives={claimableObjectives}
+        onOpenDev={openDevMenu}
       />
 
       {/* Construction Drawer */}
@@ -251,7 +295,7 @@ export default function App() {
       )}
 
       {/* Guided First-5-Minutes Tutorial Card */}
-      {activePanel === null && !selectedFacility && !buildDefId && !relocateUid && !minigameSession && (
+      {activePanel === null && !selectedFacility && !buildDefId && !relocateUid && !minigameSession && !devOpen && (
         <TutorialOverlay
           state={state}
           onOpenBuild={() => setActivePanel('build')}
@@ -280,16 +324,8 @@ export default function App() {
       )}
 
       {/* Playable Arcade Cabinet Microgame Modal */}
-      {minigameSession && (
-        <MinigameModal
-          minigameId={minigameSession.minigameId}
-          facilityUid={minigameSession.facilityUid}
-          tournamentId={minigameSession.tournamentId}
-          tournamentName={minigameSession.tournamentName}
-          engine={engine}
-          onExit={handleExitMinigame}
-        />
-      )}
+      {developmentMenu}
+      {currentGame}
 
       {/* Transient Feedback Toast */}
       {toast && (

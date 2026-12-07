@@ -21,6 +21,8 @@ interface MinigameModalProps {
   facilityUid?: string;
   tournamentId?: string;
   tournamentName?: string;
+  testMode?: boolean;
+  returnAudioMode?: 'silent' | 'floor';
   engine: ArcadeSimulationEngine;
   onExit: () => void;
 }
@@ -30,6 +32,8 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
   facilityUid,
   tournamentId,
   tournamentName,
+  testMode = false,
+  returnAudioMode = 'floor',
   engine,
   onExit,
 }) => {
@@ -113,8 +117,10 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
 
         if (st.isOver && !reportedOverRef.current) {
           reportedOverRef.current = true;
-          const res = engine.recordMinigameResult(minigameId, st.score, facilityUid, tournamentId);
-          setRewardInfo(res);
+          if (!testMode) {
+            const res = engine.recordMinigameResult(minigameId, st.score, facilityUid, tournamentId);
+            setRewardInfo(res);
+          }
         }
       }
       rafId = window.requestAnimationFrame(loop);
@@ -175,7 +181,7 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
         if (!inp.down) g?.onAction('down');
         inp.down = true;
       }
-      if (e.code === 'KeyX') {
+      if (e.code === 'KeyX' || (e.code === 'KeyZ' && minigameId === 'warehouse_wizard')) {
         g?.onAction('rotate');
       }
       if (e.code === 'KeyF' && minigameId === 'mine_sweep') {
@@ -253,9 +259,9 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
       effectsRef.current = null;
       gameRef.current = null;
       engine.setModalPaused(false);
-      audioEngine.setMode('floor');
+      audioEngine.setMode(returnAudioMode);
     };
-  }, [minigameId, facilityUid, tournamentId, engine, onExit, scheme]);
+  }, [minigameId, facilityUid, tournamentId, engine, onExit, scheme, testMode, returnAudioMode]);
 
   const handleRestart = () => {
     if (!gameRef.current) return;
@@ -338,6 +344,7 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
                 {meta.title}
               </h2>
               <span className="text-xs text-slate-400 hidden sm:inline">· {meta.genre}</span>
+              {testMode && <span className="text-[10px] font-semibold text-emerald-300" data-testid="test-mode-indicator">DEV TEST</span>}
               {tournamentName && (
                 <span className="text-xs font-semibold text-amber-300">· {tournamentName}</span>
               )}
@@ -625,7 +632,7 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
                 {...holdKey('action', 'fire')}
                 className="h-11 rounded-lg bg-amber-500/25 active:bg-amber-500/50 border border-amber-400/50 text-xs font-semibold text-amber-200 touch-none whitespace-nowrap"
               >
-                {scheme === 'platform' ? 'Jump' : 'Fire'}
+                {minigameId === 'warehouse_wizard' ? 'Undo' : minigameId === 'garden_guardians' ? 'Plant' : minigameId === 'pocket_putt' ? 'Putt' : scheme === 'platform' ? 'Jump' : 'Fire'}
               </button>
             </div>
           )}
@@ -637,14 +644,14 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
                 {...holdKey('left')}
                 className="h-11 rounded-lg bg-slate-800 active:bg-slate-700 border border-white/10 text-sm font-semibold text-white touch-none whitespace-nowrap"
               >
-                {minigameId === 'lunar_lander' ? 'Tilt Left' : 'Steer Left'}
+                {minigameId === 'meteor_salvage' ? 'Rotate Left' : minigameId === 'lunar_lander' ? 'Tilt Left' : 'Steer Left'}
               </button>
               <button
                 type="button"
                 {...holdKey('right')}
                 className="h-11 rounded-lg bg-slate-800 active:bg-slate-700 border border-white/10 text-sm font-semibold text-white touch-none whitespace-nowrap"
               >
-                {minigameId === 'lunar_lander' ? 'Tilt Right' : 'Steer Right'}
+                {minigameId === 'meteor_salvage' ? 'Rotate Right' : minigameId === 'lunar_lander' ? 'Tilt Right' : 'Steer Right'}
               </button>
               <button
                 type="button"
@@ -658,7 +665,7 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
                 {...holdKey('up')}
                 className="h-11 rounded-lg bg-amber-500/25 active:bg-amber-500/50 border border-amber-400/50 text-sm font-semibold text-amber-200 touch-none whitespace-nowrap"
               >
-                {minigameId === 'lunar_lander' ? 'Thruster' : 'Gas'}
+                {minigameId === 'meteor_salvage' ? 'Thrust' : minigameId === 'lunar_lander' ? 'Thruster' : 'Gas'}
               </button>
             </div>
           )}
@@ -715,7 +722,7 @@ export const MinigameModal: React.FC<MinigameModalProps> = ({
               {...holdKey('action', 'fire')}
               className="w-full h-12 rounded-lg bg-amber-500/25 active:bg-amber-500/50 border border-amber-400/60 text-sm font-bold text-amber-200 touch-none"
             >
-              {minigameId === 'jetpack_dash'
+              {minigameId === 'skyline_stacker' ? 'Drop Floor' : minigameId === 'sunset_fishing' ? 'Cast / Catch' : minigameId === 'jetpack_dash'
                 ? 'Hold to Ignite Jetpack'
                 : minigameId === 'flappy_drone'
                 ? 'Tap to Boost Altitude'
